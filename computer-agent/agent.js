@@ -37,10 +37,17 @@ if (!config.server) {
     const rootConfig = path.join(__dirname, '..', 'config.txt');
     try {
         if (fs.existsSync(rootConfig)) {
-            const m = fs.readFileSync(rootConfig, 'utf8').match(/SERVER_IP\s*=\s*([^\s#]+)/);
-            if (m && m[1]) {
-                config.server = `wss://${m[1]}:3000`;
-                console.log(`已从 config.txt 读取服务器地址：${m[1]}`);
+            const text = fs.readFileSync(rootConfig, 'utf8');
+            // 逐行读取并跳过注释行，避免把示例里的 SERVER_IP=xx 当成真实配置
+            for (const line of text.split(/\r?\n/)) {
+                const trimmed = line.trim();
+                if (!trimmed || trimmed.startsWith('#')) continue;
+                const m = trimmed.match(/^SERVER_IP\s*=\s*(.+)$/);
+                if (m && m[1].trim()) {
+                    config.server = `wss://${m[1].trim()}:3000`;
+                    console.log(`已从 config.txt 读取服务器地址：${m[1].trim()}`);
+                    break;
+                }
             }
         }
     } catch (e) {
