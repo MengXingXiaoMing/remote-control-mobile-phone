@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.util.Log
 import android.view.KeyEvent
+import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
@@ -111,13 +112,11 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
     private var cursorX = 0f
     private var cursorY = 0f
 
-    private var leftHeld = false
     private var ctrlHeld = false
     private var altHeld = false
 
-    // 拖拽模式：点「拖拽」后，下一次在画面上滑动就是按住左键拖动
-    private var dragMode = false
-    private var dragActive = false
+    // 左键是否处于按下中（鼠标按住，或手指拖动中）
+    private var dragging = false
 
     // FPS 统计
     private var frameCount = 0
@@ -286,9 +285,7 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
         binding.ivScreen.visibility = View.GONE
         toolBarVisible = false
         settingsVisible = false
-        dragMode = false
-        dragActive = false
-        binding.btnLeft.isSelected = false
+        dragging = false
         binding.cursorDot.visibility = View.GONE
         binding.ivScreen.setImageDrawable(null)
         currentBitmap?.recycle()
@@ -347,6 +344,9 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
     }
 
     private fun handlePcTouch(event: MotionEvent) {
+        // 外接鼠标按住就是按下左键；手指触摸则根据有没有拖动自动判断点击还是拖拽
+        val isMouse = (event.source and InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE
+
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 // 工具栏展开时，这一下只用来收起工具栏
@@ -357,34 +357,35 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
                 }
 
                 val p = toFrameCoords(event.x, event.y) ?: return
+                downX = p.first
+                downY = p.second
+                downTime = System.currentTimeMillis()
+                moved = false
+                longPressed = false
+                dragging = false
+                wheelAcc = 0f
 
-                // 拖拽模式：直接按下左键，后续移动即为拖动
-                if (dragMode) {
-                    dragActive = true
-                    cursorX = p.first
-                    cursorY = p.second
-                    updateCursorDot(event.x, event.y)
-                    send(JSONObject().put("type", "mouse_down")
-                        .put("x", p.first).put("y", p.second).put("button", "left"))
-                    return
-                }
-
-                // 外接鼠标右键按下时直接发右键
+                // 外接鼠标右键
                 if (event.buttonState and MotionEvent.BUTTON_SECONDARY != 0) {
                     sendMouseClick(p.first, p.second, "right")
                     longPressed = true
                     return
                 }
 
-                downX = p.first
-                downY = p.second
-                downTime = System.currentTimeMillis()
-                moved = false
-                longPressed = false
-                wheelAcc = 0f
-                binding.ivScreen.postDelayed(longPressRunnable, LONG_PRESS_MS)
                 updateCursorDot(event.x, event.y)
-                sendMouseMove(p.first, p.second)
+
+                if (isMouse) {
+                    // 鼠标：按下即按住左键，松手才释放，天然就是拖拽
+                    dragging = true
+                    cursorX = p.first
+                    cursorY = p.second
+                    send(JSONObject().put("type", "mouse_down")
+                        .put("x", p.first).put("y", p.second).put("button", "left"))
+                } else {
+                    // 手指：先把指针挪过去，是否真的按下取决于后面有没有拖动
+                    sendMouseMove(p.first, p.second)
+                    binding.ivScreen.postDelayed(longPressRunnable, LONG_PRESS_MS)
+                }
             }
 
             MotionEvent.ACTION_POINTER_DOWN -> {
@@ -396,13 +397,6 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
             }
 
             MotionEvent.ACTION_MOVE -> {
-                if (dragActive) {
-                    val p = toFrameCoords(event.x, event.y) ?: return
-                    updateCursorDot(event.x, event.y)
-                    sendMouseMove(p.first, p.second)
-                    return
-                }
-
                 if (event.pointerCount >= 2) {
                     val centerY = (event.getY(0) + event.getY(1)) / 2f
                     wheelAcc += lastTwoFingerY - centerY
@@ -417,46 +411,54 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
 
                 if (longPressed) return
                 val p = toFrameCoords(event.x, event.y) ?: return
-                updateCursorDot(event.x, event.y)
-                val slop = TAP_SLOP_DP * resources.displayMetrics.density
-                if (abs(p.first - downX) > slop || abs(p.second - downY) > slop) {
-                    moved = true
-                    binding.ivScreen.removeCallbacks(longPressRunnable)
+
+                if (!moved) {
+                    val slop = TAP_SLOP_DP * resources.displayMetrics.density
+                    if (abs(p.first - downX) > slop || abs(p.second - downY) > slop) {
+                        moved = true
+                        binding.ivScreen.removeCallbacks(longPressRunnable)
+                    }
                 }
+
                 val now = System.currentTimeMillis()
                 if (now - lastMoveSent >= 40) {
                     lastMoveSent = now
+                    updateCursorDot(event.x, event.y)
+                    // 手指开始拖动时补一个按下，这样后面的移动就是拖拽而不是单纯移指针
+                    if (!isMouse && moved && !dragging) {
+                        dragging = true
+                        send(JSONObject().put("type", "mouse_down")
+                            .put("x", downX).put("y", downY).put("button", "left"))
+                    }
                     sendMouseMove(p.first, p.second)
                 }
             }
 
             MotionEvent.ACTION_UP -> {
-                if (dragActive) {
-                    dragActive = false
-                    dragMode = false
-                    binding.btnLeft.isSelected = false
-                    val p = toFrameCoords(event.x, event.y) ?: return
-                    send(JSONObject().put("type", "mouse_up")
-                        .put("x", p.first).put("y", p.second).put("button", "left"))
-                    return
-                }
-
                 binding.ivScreen.removeCallbacks(longPressRunnable)
+
                 if (longPressed) {
                     longPressed = false
                     return
                 }
-                if (moved) return
+
                 val p = toFrameCoords(event.x, event.y) ?: return
-                sendMouseClick(p.first, p.second, "left")
+
+                if (dragging) {
+                    // 松开就结束拖拽
+                    dragging = false
+                    send(JSONObject().put("type", "mouse_up")
+                        .put("x", p.first).put("y", p.second).put("button", "left"))
+                } else {
+                    // 全程没拖动过，算一次点击
+                    sendMouseClick(p.first, p.second, "left")
+                }
             }
 
             MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_CANCEL -> {
                 binding.ivScreen.removeCallbacks(longPressRunnable)
-                if (dragActive) {
-                    dragActive = false
-                    dragMode = false
-                    binding.btnLeft.isSelected = false
+                if (dragging) {
+                    dragging = false
                     send(JSONObject().put("type", "mouse_up")
                         .put("x", cursorX).put("y", cursorY).put("button", "left"))
                 }
@@ -583,10 +585,9 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
     }
 
     private fun sendMouseClick(x: Float, y: Float, button: String) {
-        // 如果左键还处于按下状态，先补一个抬起，否则点击会被系统当成拖拽
-        if (leftHeld) {
-            leftHeld = false
-            binding.btnLeft.isSelected = false
+        // 万一左键还处在按下状态，先补一个抬起，避免这次点击被当成拖拽
+        if (dragging) {
+            dragging = false
             send(JSONObject().put("type", "mouse_up")
                 .put("x", cursorX).put("y", cursorY).put("button", "left"))
         }
@@ -683,7 +684,7 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
 
     private fun applyModeToToolBar() {
         val pcButtons = listOf(
-            binding.btnLeft, binding.btnRight, binding.btnWheelUp, binding.btnWheelDown,
+            binding.btnRight, binding.btnWheelUp, binding.btnWheelDown,
             binding.btnKeyboard, binding.btnEsc, binding.btnEnter,
             binding.btnModCtrl, binding.btnModAlt
         )
@@ -695,16 +696,6 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
     }
 
     private fun setupToolButtons() {
-        // 拖拽：点一下进入拖拽模式，之后在画面上滑动即为按住左键拖动
-        binding.btnLeft.setOnClickListener {
-            dragMode = true
-            dragActive = false
-            binding.btnLeft.isSelected = true
-            toolBarVisible = false
-            refreshUi()
-            toast("现在在画面上拖动就能拖拽窗口")
-        }
-
         binding.btnRight.setOnClickListener {
             sendMouseClick(cursorX, cursorY, "right")
         }
@@ -741,10 +732,10 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
     }
 
     private fun releaseHeldKeys() {
-        if (leftHeld) {
+        if (dragging) {
             send(JSONObject().put("type", "mouse_up")
                 .put("x", cursorX).put("y", cursorY).put("button", "left"))
-            leftHeld = false
+            dragging = false
         }
         if (ctrlHeld) {
             sendKeyEvent("Control", false)

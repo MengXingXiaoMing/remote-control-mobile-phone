@@ -185,21 +185,6 @@
 
                 <!-- 电脑模式 -->
                 <LinearLayout
-                    android:id="@+id/btn_left"
-                    style="@style/ToolIconButton">
-
-                    <ImageView
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:contentDescription="拖拽"
-                        android:src="@drawable/ic_mouse" />
-
-                    <TextView
-                        style="@style/ToolIconText"
-                        android:text="拖拽" />
-                </LinearLayout>
-
-                <LinearLayout
                     android:id="@+id/btn_right"
                     style="@style/ToolIconButton">
 
