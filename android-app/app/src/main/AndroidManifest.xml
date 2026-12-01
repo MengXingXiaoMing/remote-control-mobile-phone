@@ -25,6 +25,14 @@
             </intent-filter>
         </activity>
 
+        <!-- 控制端：操作远程电脑/手机 -->
+        <activity
+            android:name=".ControllerActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:exported="false"
+            android:theme="@style/Theme.RemoteControl"
+            android:windowSoftInputMode="adjustResize" />
+
         <service
             android:name=".ScreenCaptureService"
             android:foregroundServiceType="mediaProjection"

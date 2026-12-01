@@ -1,0 +1,303 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#000000">
+
+    <!-- 远程画面 -->
+    <ImageView
+        android:id="@+id/iv_screen"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="远程画面"
+        android:scaleType="fitCenter"
+        android:visibility="gone" />
+
+    <!-- 等待画面时的提示 -->
+    <TextView
+        android:id="@+id/tv_loading"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:text="正在连接……"
+        android:textColor="#8B949E"
+        android:textSize="15sp" />
+
+    <!-- 连接面板：输入配对码 -->
+    <LinearLayout
+        android:id="@+id/connect_panel"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#0F1419"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="32dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="控制远程设备"
+            android:textColor="#E6EDF3"
+            android:textSize="24sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tv_server_hint"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:textColor="#484F58"
+            android:textSize="12sp" />
+
+        <EditText
+            android:id="@+id/et_code"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="28dp"
+            android:background="@drawable/edit_text_bg"
+            android:gravity="center"
+            android:hint="输入 6 位配对码"
+            android:inputType="number"
+            android:letterSpacing="0.2"
+            android:maxLength="6"
+            android:padding="18dp"
+            android:textColor="#E6EDF3"
+            android:textColorHint="#484F58"
+            android:textSize="28sp" />
+
+        <Button
+            android:id="@+id/btn_connect"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginTop="20dp"
+            android:background="@drawable/btn_primary_bg"
+            android:text="连接"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tv_connect_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:gravity="center"
+            android:textColor="#8B949E"
+            android:textSize="13sp" />
+
+        <Button
+            android:id="@+id/btn_cancel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/btn_secondary_bg"
+            android:paddingHorizontal="28dp"
+            android:paddingVertical="10dp"
+            android:text="返回"
+            android:textColor="#58A6FF"
+            android:textSize="14sp" />
+
+    </LinearLayout>
+
+    <!-- 顶部状态栏 -->
+    <LinearLayout
+        android:id="@+id/top_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        android:background="#CC161B22"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="14dp"
+        android:paddingVertical="8dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/tv_device_name"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="未连接"
+            android:textColor="#E6EDF3"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/tv_fps"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="14dp"
+            android:text="-- FPS"
+            android:textColor="#3FB950"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/btn_bar_toggle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/btn_secondary_bg"
+            android:minWidth="0dp"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="4dp"
+            android:text="隐藏"
+            android:textColor="#58A6FF"
+            android:textSize="12sp" />
+
+    </LinearLayout>
+
+    <!-- 底部工具栏 -->
+    <HorizontalScrollView
+        android:id="@+id/tool_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:background="#CC161B22"
+        android:scrollbars="none"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="8dp">
+
+            <Button
+                android:id="@+id/btn_left"
+                style="@style/CtrlToolButton"
+                android:text="左键" />
+
+            <Button
+                android:id="@+id/btn_right"
+                style="@style/CtrlToolButton"
+                android:text="右键" />
+
+            <Button
+                android:id="@+id/btn_wheel_up"
+                style="@style/CtrlToolButton"
+                android:text="上滚" />
+
+            <Button
+                android:id="@+id/btn_wheel_down"
+                style="@style/CtrlToolButton"
+                android:text="下滚" />
+
+            <Button
+                android:id="@+id/btn_keyboard"
+                style="@style/CtrlToolButton"
+                android:text="键盘" />
+
+            <Button
+                android:id="@+id/btn_esc"
+                style="@style/CtrlToolButton"
+                android:text="Esc" />
+
+            <Button
+                android:id="@+id/btn_enter"
+                style="@style/CtrlToolButton"
+                android:text="Enter" />
+
+            <Button
+                android:id="@+id/btn_mod_ctrl"
+                style="@style/CtrlToolButton"
+                android:text="Ctrl" />
+
+            <Button
+                android:id="@+id/btn_mod_alt"
+                style="@style/CtrlToolButton"
+                android:text="Alt" />
+
+            <Button
+                android:id="@+id/btn_back"
+                style="@style/CtrlToolButton"
+                android:text="返回" />
+
+            <Button
+                android:id="@+id/btn_home"
+                style="@style/CtrlToolButton"
+                android:text="主页" />
+
+            <Button
+                android:id="@+id/btn_recents"
+                style="@style/CtrlToolButton"
+                android:text="任务" />
+
+            <Button
+                android:id="@+id/btn_disconnect"
+                style="@style/CtrlToolButton"
+                android:text="断开"
+                android:textColor="#F85149" />
+
+        </LinearLayout>
+    </HorizontalScrollView>
+
+    <!-- 键盘输入区 -->
+    <LinearLayout
+        android:id="@+id/keyboard_panel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:background="#F2161B22"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="8dp"
+        android:visibility="gone">
+
+        <EditText
+            android:id="@+id/et_keyboard"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="@drawable/edit_text_bg"
+            android:hint="输入内容后点发送"
+            android:imeOptions="actionNone"
+            android:inputType="textMultiLine"
+            android:maxLines="3"
+            android:padding="12dp"
+            android:textColor="#E6EDF3"
+            android:textColorHint="#484F58"
+            android:textSize="15sp" />
+
+        <Button
+            android:id="@+id/btn_kb_send"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/btn_primary_bg"
+            android:minWidth="0dp"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="12dp"
+            android:text="发送"
+            android:textColor="#FFFFFF"
+            android:textSize="13sp" />
+
+        <Button
+            android:id="@+id/btn_kb_backspace"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/btn_secondary_bg"
+            android:minWidth="0dp"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="12dp"
+            android:text="退格"
+            android:textColor="#58A6FF"
+            android:textSize="13sp" />
+
+        <Button
+            android:id="@+id/btn_keyboard_close"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/btn_secondary_bg"
+            android:minWidth="0dp"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="12dp"
+            android:text="收起"
+            android:textColor="#58A6FF"
+            android:textSize="13sp" />
+
+    </LinearLayout>
+
+</FrameLayout>

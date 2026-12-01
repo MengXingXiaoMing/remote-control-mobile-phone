@@ -26,6 +26,7 @@ android-app/.cxx/
 *.iml
 .DS_Store
 Thumbs.db
+.trae-html-share-packages/
 
 # ===== 临时文件 =====
 *.tmp

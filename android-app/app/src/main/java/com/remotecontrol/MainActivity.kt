@@ -87,6 +87,24 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        binding.btnControl.setOnClickListener {
+            val serverUrl = binding.etServerUrl.text.toString().trim()
+            if (serverUrl.isEmpty()) {
+                binding.tvStatus.text = "请先填写服务器地址"
+                return@setOnClickListener
+            }
+            if (!serverUrl.startsWith("ws://") && !serverUrl.startsWith("wss://")) {
+                binding.tvStatus.text = "地址需以 ws:// 或 wss:// 开头"
+                return@setOnClickListener
+            }
+            prefs.edit().putString("server_url", serverUrl).apply()
+            addServerToHistory(serverUrl)
+
+            startActivity(Intent(this, ControllerActivity::class.java).apply {
+                putExtra(ControllerActivity.EXTRA_SERVER_URL, serverUrl)
+            })
+        }
+
         binding.btnAccessibility.setOnClickListener {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }

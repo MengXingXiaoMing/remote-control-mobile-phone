@@ -26,9 +26,30 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="让家人远程帮你操作手机"
+            android:text="远程协助手机与电脑"
             android:textColor="#8B949E"
             android:textSize="14sp" />
+
+        <!-- 作为控制端：去操作别人的设备 -->
+        <Button
+            android:id="@+id/btn_control"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginTop="28dp"
+            android:background="@drawable/btn_primary_bg"
+            android:text="控制其他设备"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center"
+            android:text="输入对方的配对码即可操作对方的手机或电脑"
+            android:textColor="#484F58"
+            android:textSize="12sp" />
 
         <!-- 服务器地址 -->
         <LinearLayout
@@ -92,18 +113,33 @@
             android:textColor="#58A6FF"
             android:visibility="gone" />
 
+        <!-- 被控端：让别人远程控制这台设备 -->
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="32dp"
+            android:background="#21262D" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:gravity="center"
+            android:text="让别人远程控制这台设备"
+            android:textColor="#8B949E"
+            android:textSize="14sp" />
+
         <!-- 开始/停止按钮 -->
         <Button
             android:id="@+id/btn_toggle"
             android:layout_width="match_parent"
             android:layout_height="56dp"
-            android:layout_marginTop="24dp"
+            android:layout_marginTop="16dp"
             android:background="@drawable/btn_primary_bg"
             android:text="开始远程控制"
             android:textColor="#FFFFFF"
             android:textSize="16sp"
             android:textStyle="bold" />
-
         <!-- 配对码 -->
         <LinearLayout
             android:id="@+id/layout_code"

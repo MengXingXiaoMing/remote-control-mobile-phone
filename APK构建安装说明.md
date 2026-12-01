@@ -26,6 +26,11 @@ APK 文件位置：
 android-app\app\build\outputs\apk\debug\app-debug.apk
 ```
 
+> **构建报错 `Unsupported class file major version`？**
+> 说明 Gradle 用的 JDK 版本太高（本项目 AGP 8.1.2 需要 **JDK 17**）。
+> 打开 **File → Settings → Build, Execution, Deployment → Build Tools → Gradle**，
+> 把 **Gradle JDK** 选成 **17**（列表里没有就点 `Download JDK` 下载 17），然后重新构建。
+
 ### 第四步：安装到平板
 
 **方式 A：USB 连接安装**
@@ -41,9 +46,15 @@ android-app\app\build\outputs\apk\debug\app-debug.apk
 
 ---
 
-## 方法二：如果不想装 Android Studio
+## 方法二：用命令行构建（已配好环境时最快）
 
-可以让我帮你用命令行构建，但需要装 JDK 和 Android SDK，比较麻烦。还是推荐装 Android Studio，以后改代码也方便。
+如果电脑上已有 JDK 17 和 Android SDK，直接在 `android-app` 目录下执行：
+
+```bash
+gradle assembleDebug
+```
+
+APK 同样生成在 `app/build/outputs/apk/debug/app-debug.apk`。
 
 ---
 
@@ -69,7 +80,7 @@ wss://你的阿里云公网IP:3000
 
 填好后 App 会自动保存，下次打开不用再填。
 
-> 注意：前缀是 `wss://`（加密连接）。App 会校验服务器证书，因此在构建 APK 前，需先把服务器生成的 `server.crt` 内容放入 `android-app/app/src/main/res/raw/server_cert.crt`（复制 `server_cert.crt.example` 后替换内容）。否则连接会因证书不匹配而失败。
+> 注意：前缀是 `wss://`（加密连接）。App 会校验服务器证书，因此在构建 APK 前，需先把服务器生成的 `server.crt` 内容放入 `android-app/app/src/main/res/raw/server_cert.crt`（把 `android-app/server_cert.crt.example` 复制过去并替换内容）。否则连接会因证书不匹配而失败。
 
 ---
 
@@ -86,6 +97,12 @@ wss://你的阿里云公网IP:3000
 2. 输入配对码 → 点连接
 3. 等妈妈在平板上点「允许」
 4. 开始远程操作
+
+### 用平板反过来控制电脑：
+1. 电脑上双击 `computer-agent\启动电脑被控端.bat`，记下窗口里的 6 位配对码
+2. 平板上打开 App，点 **控制其他设备**
+3. 输入配对码 → 点「连接」
+4. 连接成功后用手指操作电脑画面，底部工具栏有「左键 / 右键 / 上滚 / 下滚 / 键盘 / Ctrl / Alt」
 
 ---
 
