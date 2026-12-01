@@ -209,6 +209,7 @@ function Invoke-Command([string]$line) {
                     $script:dstBmp.Dispose()
                     $script:dstBmp = New-Object System.Drawing.Bitmap $script:dstW, $script:dstH
                     $script:dstG = [System.Drawing.Graphics]::FromImage($script:dstBmp)
+                    $script:lastFrameHash = ''
                 }
             }
             if ($null -ne $o.quality) {
@@ -240,6 +241,11 @@ $pending = $stdin.ReadLineAsync()
 # 锁屏检测：锁屏后画面会停在最后一帧，需要让控制端知道
 $lastLockCheckMs = [Environment]::TickCount64
 $screenLocked = $false
+
+# 重复帧去重：画面没变化就不重复发送，网络差时能省下大量带宽
+$md5 = [System.Security.Cryptography.MD5]::Create()
+$lastFrameHash = ''
+$lastSendMs = [Environment]::TickCount64
 
 while ($true) {
     # Drain every queued command before the next capture.
@@ -280,11 +286,20 @@ while ($true) {
         $dstG.ReleaseHdc($hdc)
         $msBuf.SetLength(0)
         $dstBmp.Save($msBuf, $codec, $encParams)
-        $b64 = [Convert]::ToBase64String($msBuf.ToArray())
-        $buf = [System.Text.Encoding]::ASCII.GetBytes("F$b64`n")
-        $stdout.Write($buf, 0, $buf.Length)
-        $stdout.Flush()
-        $frames++
+        $bytes = $msBuf.ToArray()
+
+        # 只有画面真的变了才发；静止超过 3 秒补发一帧，避免控制端以为卡死
+        $hash = [BitConverter]::ToString($md5.ComputeHash($bytes))
+        $nowMs = [Environment]::TickCount64
+        if ($hash -ne $lastFrameHash -or ($nowMs - $lastSendMs) -ge 3000) {
+            $lastFrameHash = $hash
+            $lastSendMs = $nowMs
+            $b64 = [Convert]::ToBase64String($bytes)
+            $buf = [System.Text.Encoding]::ASCII.GetBytes("F$b64`n")
+            $stdout.Write($buf, 0, $buf.Length)
+            $stdout.Flush()
+            $frames++
+        }
     } catch {
         Write-Log "capture failed: $($_.Exception.Message)"
     }

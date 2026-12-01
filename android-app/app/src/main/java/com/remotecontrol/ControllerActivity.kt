@@ -12,6 +12,7 @@ import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
+import android.widget.SeekBar
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -148,7 +149,7 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
         binding.tvServerHint.text = serverUrl
 
         qualityWidth = prefs.getInt(PREF_WIDTH, 1920)
-        qualityFps = prefs.getInt(PREF_FPS, 20)
+        qualityFps = prefs.getInt(PREF_FPS, 20).coerceIn(1, 30)
 
         socket.listener = this
 
@@ -654,20 +655,23 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
             }
         }
 
-        val fpsViews = mapOf(
-            15 to binding.optFps15,
-            20 to binding.optFps20,
-            25 to binding.optFps25,
-            30 to binding.optFps30
-        )
-        fpsViews.forEach { (fps, view) ->
-            view.setOnClickListener {
-                qualityFps = fps
-                prefs.edit().putInt(PREF_FPS, fps).apply()
-                refreshQualityUi()
-                if (isPaired) sendQualitySettings()
+        // 帧率用滑块自由调节 1~30，网速慢就调低
+        binding.seekFps.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                qualityFps = progress + 1
+                binding.tvFpsValue.text = "$qualityFps 帧/秒"
+                if (fromUser) {
+                    prefs.edit().putInt(PREF_FPS, qualityFps).apply()
+                    if (isPaired) sendQualitySettings()
+                }
             }
-        }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                prefs.edit().putInt(PREF_FPS, qualityFps).apply()
+            }
+        })
 
         refreshQualityUi()
     }
@@ -679,10 +683,8 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
         binding.opt2560.isSelected = qualityWidth == 2560
         binding.opt3840.isSelected = qualityWidth == 3840
 
-        binding.optFps15.isSelected = qualityFps == 15
-        binding.optFps20.isSelected = qualityFps == 20
-        binding.optFps25.isSelected = qualityFps == 25
-        binding.optFps30.isSelected = qualityFps == 30
+        binding.seekFps.progress = qualityFps - 1
+        binding.tvFpsValue.text = "$qualityFps 帧/秒"
     }
 
     private fun showSettings(show: Boolean) {
