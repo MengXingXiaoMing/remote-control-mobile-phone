@@ -180,6 +180,34 @@ function Invoke-Command([string]$line) {
         'text' {
             [RemoteInput]::TypeText([string]$o.t)
         }
+        'cfg' {
+            # 运行时调整画质：分辨率变了就重建位图，质量/帧率直接生效
+            if ($null -ne $o.maxWidth) {
+                $newW = [int]$o.maxWidth
+                if ($newW -gt 0 -and $newW -ne $script:dstW) {
+                    $script:dstW = [Math]::Min($newW, $screenW)
+                    $script:dstH = [int][Math]::Round($screenH * $script:dstW / $screenW)
+                    $script:dstG.Dispose()
+                    $script:dstBmp.Dispose()
+                    $script:dstBmp = New-Object System.Drawing.Bitmap $script:dstW, $script:dstH
+                    $script:dstG = [System.Drawing.Graphics]::FromImage($script:dstBmp)
+                }
+            }
+            if ($null -ne $o.quality) {
+                $q = [int]$o.quality
+                if ($q -ge 1 -and $q -le 100) {
+                    $script:encParams.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter(
+                        [System.Drawing.Imaging.Encoder]::Quality, [int64]$q)
+                }
+            }
+            if ($null -ne $o.fps) {
+                $f = [int]$o.fps
+                if ($f -ge 1 -and $f -le 60) {
+                    $script:frameInterval = 1000.0 / $f
+                }
+            }
+            Write-Log "quality changed: ${script:dstW}x${script:dstH} q=$($o.quality) fps=$($o.fps)"
+        }
         default {
             Write-Log "unknown command: $($o.c)"
         }

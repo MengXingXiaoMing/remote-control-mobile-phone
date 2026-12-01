@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.util.Log
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
@@ -21,7 +22,7 @@ import kotlin.math.abs
 import kotlin.math.min
 
 /**
- * 控制端界面：全屏显示被控设备画面，通过手势和工具栏操作远程设备。
+ * 控制端界面：全屏显示被控设备画面，支持触摸手势和外接鼠标键盘。
  * 连接电脑时自动切换为鼠标键盘模式，连接手机时为触摸模式。
  */
 class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
@@ -31,10 +32,52 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
         const val EXTRA_SERVER_URL = "extra_server_url"
         private const val LONG_PRESS_MS = 600L
         private const val TAP_SLOP_DP = 12f
+        private const val PREF_WIDTH = "pc_quality_width"
+        private const val PREF_FPS = "pc_quality_fps"
+
+        /** 外接键盘的按键映射，与电脑端 agent.js 的 VK_MAP 保持一致 */
+        private val PHYSICAL_KEY_MAP = mapOf(
+            KeyEvent.KEYCODE_ENTER to "Enter",
+            KeyEvent.KEYCODE_NUMPAD_ENTER to "Enter",
+            KeyEvent.KEYCODE_TAB to "Tab",
+            KeyEvent.KEYCODE_ESCAPE to "Escape",
+            KeyEvent.KEYCODE_DEL to "Backspace",
+            KeyEvent.KEYCODE_FORWARD_DEL to "Delete",
+            KeyEvent.KEYCODE_DPAD_LEFT to "ArrowLeft",
+            KeyEvent.KEYCODE_DPAD_UP to "ArrowUp",
+            KeyEvent.KEYCODE_DPAD_RIGHT to "ArrowRight",
+            KeyEvent.KEYCODE_DPAD_DOWN to "ArrowDown",
+            KeyEvent.KEYCODE_MOVE_HOME to "Home",
+            KeyEvent.KEYCODE_MOVE_END to "End",
+            KeyEvent.KEYCODE_PAGE_UP to "PageUp",
+            KeyEvent.KEYCODE_PAGE_DOWN to "PageDown",
+            KeyEvent.KEYCODE_CTRL_LEFT to "Control",
+            KeyEvent.KEYCODE_CTRL_RIGHT to "Control",
+            KeyEvent.KEYCODE_SHIFT_LEFT to "Shift",
+            KeyEvent.KEYCODE_SHIFT_RIGHT to "Shift",
+            KeyEvent.KEYCODE_ALT_LEFT to "Alt",
+            KeyEvent.KEYCODE_ALT_RIGHT to "Alt",
+            KeyEvent.KEYCODE_META_LEFT to "Meta",
+            KeyEvent.KEYCODE_META_RIGHT to "Meta",
+            KeyEvent.KEYCODE_CAPS_LOCK to "CapsLock",
+            KeyEvent.KEYCODE_F1 to "F1",
+            KeyEvent.KEYCODE_F2 to "F2",
+            KeyEvent.KEYCODE_F3 to "F3",
+            KeyEvent.KEYCODE_F4 to "F4",
+            KeyEvent.KEYCODE_F5 to "F5",
+            KeyEvent.KEYCODE_F6 to "F6",
+            KeyEvent.KEYCODE_F7 to "F7",
+            KeyEvent.KEYCODE_F8 to "F8",
+            KeyEvent.KEYCODE_F9 to "F9",
+            KeyEvent.KEYCODE_F10 to "F10",
+            KeyEvent.KEYCODE_F11 to "F11",
+            KeyEvent.KEYCODE_F12 to "F12"
+        )
     }
 
     private lateinit var binding: ActivityControllerBinding
     private val socket = ControllerWebSocket(this)
+    private val prefs by lazy { getSharedPreferences("remote_control", MODE_PRIVATE) }
 
     // 画面解码
     private val decodeExecutor = Executors.newSingleThreadExecutor()
@@ -48,6 +91,11 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
     private var isPcMode = false
     private var isPaired = false
     private var toolBarVisible = true
+    private var settingsVisible = false
+
+    // 画质设置
+    private var qualityWidth = 1920
+    private var qualityFps = 20
 
     // 触摸状态
     private var downX = 0f
@@ -59,7 +107,7 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
     private var wheelAcc = 0f
     private var lastTwoFingerY = 0f
 
-    // 鼠标位置（帧坐标）
+    // 鼠标位置（画面坐标）
     private var cursorX = 0f
     private var cursorY = 0f
 
@@ -96,6 +144,9 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
         serverUrl = intent.getStringExtra(EXTRA_SERVER_URL) ?: ""
         binding.tvServerHint.text = serverUrl
 
+        qualityWidth = prefs.getInt(PREF_WIDTH, 1920)
+        qualityFps = prefs.getInt(PREF_FPS, 20)
+
         socket.listener = this
 
         binding.btnConnect.setOnClickListener { startConnect() }
@@ -106,6 +157,7 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
         setupGestures()
         setupToolButtons()
         setupKeyboard()
+        setupSettingsPanel()
         setupImeInsets()
     }
 
@@ -158,10 +210,13 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
             binding.connectPanel.visibility = View.GONE
             binding.ivScreen.visibility = View.VISIBLE
             binding.topBar.visibility = View.VISIBLE
+            toolBarVisible = true
             binding.toolBar.visibility = View.VISIBLE
             applyModeToToolBar()
 
             binding.tvFps.post(fpsRunnable)
+            // 把用户选好的画质下发给被控端
+            sendQualitySettings()
         }
     }
 
@@ -204,13 +259,8 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
 
     override fun onClosed(reason: String) {
         runOnUiThread {
-            if (isPaired) {
-                binding.tvConnectStatus.text = reason
-                binding.tvConnectStatus.visibility = View.VISIBLE
-                isPaired = false
-            } else {
-                binding.tvConnectStatus.text = reason
-            }
+            isPaired = false
+            binding.tvConnectStatus.text = reason
             binding.btnConnect.isEnabled = true
             resetToConnectPanel()
             toast(reason)
@@ -224,9 +274,11 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
         binding.topBar.visibility = View.GONE
         binding.toolBar.visibility = View.GONE
         binding.keyboardPanel.visibility = View.GONE
+        binding.settingsPanel.visibility = View.GONE
         binding.ivScreen.setImageDrawable(null)
         currentBitmap?.recycle()
         currentBitmap = null
+        settingsVisible = false
         binding.tvFps.removeCallbacks(fpsRunnable)
     }
 
@@ -262,6 +314,14 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 val p = toFrameCoords(event.x, event.y) ?: return
+
+                // 外接鼠标右键按下时直接发右键
+                if (event.buttonState and MotionEvent.BUTTON_SECONDARY != 0) {
+                    sendMouseClick(p.first, p.second, "right")
+                    longPressed = true
+                    return
+                }
+
                 downX = p.first
                 downY = p.second
                 downTime = System.currentTimeMillis()
@@ -273,7 +333,6 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
             }
 
             MotionEvent.ACTION_POINTER_DOWN -> {
-                // 双指：滚动模式，取消长按
                 binding.ivScreen.removeCallbacks(longPressRunnable)
                 moved = true
                 if (event.pointerCount >= 2) {
@@ -360,6 +419,73 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
         }
     }
 
+    // ==================== 外接鼠标 ====================
+
+    override fun onGenericMotionEvent(event: MotionEvent): Boolean {
+        if (!isPaired || !isPcMode) return super.onGenericMotionEvent(event)
+
+        when (event.actionMasked) {
+            MotionEvent.ACTION_HOVER_MOVE -> {
+                val p = toFrameCoords(event.x, event.y) ?: return true
+                val now = System.currentTimeMillis()
+                if (now - lastMoveSent >= 30) {
+                    lastMoveSent = now
+                    sendMouseMove(p.first, p.second)
+                }
+                return true
+            }
+            MotionEvent.ACTION_SCROLL -> {
+                val v = event.getAxisValue(MotionEvent.AXIS_VSCROLL)
+                if (v != 0f) sendWheel(if (v > 0) 120 else -120)
+                return true
+            }
+        }
+        return super.onGenericMotionEvent(event)
+    }
+
+    // ==================== 外接键盘 ====================
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (!isPaired) return super.dispatchKeyEvent(event)
+        // 输入框聚焦时保持正常输入行为
+        if (binding.etKeyboard.hasFocus()) return super.dispatchKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount > 0) return true
+
+        val mapped = PHYSICAL_KEY_MAP[event.keyCode]
+        if (mapped != null) {
+            sendKeyEvent(mapped, event.action == KeyEvent.ACTION_DOWN)
+            return true
+        }
+
+        // Ctrl / Alt 组合键：按虚拟键码发送，才能组成 Ctrl+C 这类快捷键
+        if ((event.isCtrlPressed || event.isAltPressed) &&
+            event.keyCode in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z
+        ) {
+            val vk = 'A'.code + (event.keyCode - KeyEvent.KEYCODE_A)
+            send(JSONObject().put("type", "key").put("vk", vk)
+                .put("action", if (event.action == KeyEvent.ACTION_DOWN) "down" else "up"))
+            return true
+        }
+
+        // 普通可打印字符
+        if (!event.isCtrlPressed && !event.isAltPressed && !event.isMetaPressed) {
+            val ch = event.unicodeChar
+            if (ch != 0) {
+                if (event.action == KeyEvent.ACTION_DOWN) {
+                    sendText(String(Character.toChars(ch)))
+                }
+                return true
+            }
+        }
+
+        return super.dispatchKeyEvent(event)
+    }
+
+    private fun sendKeyEvent(key: String, down: Boolean) {
+        send(JSONObject().put("type", "key").put("key", key)
+            .put("action", if (down) "down" else "up"))
+    }
+
     // ==================== 指令发送 ====================
 
     private fun send(cmd: JSONObject) = socket.send(cmd)
@@ -381,12 +507,84 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
     }
 
     private fun sendKey(key: String) {
-        send(JSONObject().put("type", "key").put("key", key).put("action", "down"))
-        send(JSONObject().put("type", "key").put("key", key).put("action", "up"))
+        sendKeyEvent(key, true)
+        sendKeyEvent(key, false)
     }
 
     private fun sendText(text: String) {
         send(JSONObject().put("type", "type").put("text", text))
+    }
+
+    /** 把当前画质设置发给被控端 */
+    private fun sendQualitySettings() {
+        val quality = when {
+            qualityWidth <= 1280 -> 55
+            qualityWidth <= 1600 -> 62
+            qualityWidth <= 1920 -> 70
+            else -> 75
+        }
+        send(JSONObject()
+            .put("type", "settings")
+            .put("maxWidth", qualityWidth)
+            .put("quality", quality)
+            .put("fps", qualityFps))
+    }
+
+    // ==================== 画质设置面板 ====================
+
+    private fun setupSettingsPanel() {
+        binding.btnSettings.setOnClickListener { showSettings(true) }
+        binding.btnSettingsClose.setOnClickListener { showSettings(false) }
+
+        val widthViews = mapOf(
+            1280 to binding.opt1280,
+            1600 to binding.opt1600,
+            1920 to binding.opt1920,
+            2560 to binding.opt2560
+        )
+        widthViews.forEach { (width, view) ->
+            view.setOnClickListener {
+                qualityWidth = width
+                prefs.edit().putInt(PREF_WIDTH, width).apply()
+                refreshQualityUi()
+                if (isPaired) sendQualitySettings()
+            }
+        }
+
+        val fpsViews = mapOf(
+            15 to binding.optFps15,
+            20 to binding.optFps20,
+            25 to binding.optFps25,
+            30 to binding.optFps30
+        )
+        fpsViews.forEach { (fps, view) ->
+            view.setOnClickListener {
+                qualityFps = fps
+                prefs.edit().putInt(PREF_FPS, fps).apply()
+                refreshQualityUi()
+                if (isPaired) sendQualitySettings()
+            }
+        }
+
+        refreshQualityUi()
+    }
+
+    private fun refreshQualityUi() {
+        binding.opt1280.isSelected = qualityWidth == 1280
+        binding.opt1600.isSelected = qualityWidth == 1600
+        binding.opt1920.isSelected = qualityWidth == 1920
+        binding.opt2560.isSelected = qualityWidth == 2560
+
+        binding.optFps15.isSelected = qualityFps == 15
+        binding.optFps20.isSelected = qualityFps == 20
+        binding.optFps25.isSelected = qualityFps == 25
+        binding.optFps30.isSelected = qualityFps == 30
+    }
+
+    private fun showSettings(show: Boolean) {
+        settingsVisible = show
+        binding.settingsPanel.visibility = if (show) View.VISIBLE else View.GONE
+        binding.toolBar.visibility = if (show || !toolBarVisible) View.GONE else View.VISIBLE
     }
 
     // ==================== 工具栏 ====================
@@ -394,34 +592,28 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
     private fun applyModeToToolBar() {
         val pcButtons = listOf(
             binding.btnLeft, binding.btnRight, binding.btnWheelUp, binding.btnWheelDown,
-            binding.btnKeyboard, binding.btnEsc, binding.btnEnter, binding.btnModCtrl, binding.btnModAlt
+            binding.btnKeyboard, binding.btnEsc, binding.btnEnter,
+            binding.btnModCtrl, binding.btnModAlt
         )
         val phoneButtons = listOf(binding.btnBack, binding.btnHome, binding.btnRecents)
 
         pcButtons.forEach { it.visibility = if (isPcMode) View.VISIBLE else View.GONE }
         phoneButtons.forEach { it.visibility = if (isPcMode) View.GONE else View.VISIBLE }
-
-        binding.btnKeyboard.visibility = if (isPcMode) View.VISIBLE else View.GONE
         if (!isPcMode) binding.keyboardPanel.visibility = View.GONE
     }
 
     private fun toggleToolBar() {
+        if (settingsVisible) return
         toolBarVisible = !toolBarVisible
         binding.toolBar.visibility = if (toolBarVisible) View.VISIBLE else View.GONE
-        binding.btnBarToggle.text = if (toolBarVisible) "隐藏" else "工具栏"
     }
 
     private fun setupToolButtons() {
         binding.btnLeft.setOnClickListener {
             leftHeld = !leftHeld
-            setButtonActive(binding.btnLeft, leftHeld)
-            if (leftHeld) {
-                send(JSONObject().put("type", "mouse_down")
-                    .put("x", cursorX).put("y", cursorY).put("button", "left"))
-            } else {
-                send(JSONObject().put("type", "mouse_up")
-                    .put("x", cursorX).put("y", cursorY).put("button", "left"))
-            }
+            binding.btnLeft.isSelected = leftHeld
+            send(JSONObject().put("type", if (leftHeld) "mouse_down" else "mouse_up")
+                .put("x", cursorX).put("y", cursorY).put("button", "left"))
         }
 
         binding.btnRight.setOnClickListener {
@@ -430,25 +622,21 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
 
         binding.btnWheelUp.setOnClickListener { sendWheel(120) }
         binding.btnWheelDown.setOnClickListener { sendWheel(-120) }
-
         binding.btnEsc.setOnClickListener { sendKey("Escape") }
         binding.btnEnter.setOnClickListener { sendKey("Enter") }
 
         binding.btnModCtrl.setOnClickListener {
             ctrlHeld = !ctrlHeld
-            setButtonActive(binding.btnModCtrl, ctrlHeld)
-            send(JSONObject().put("type", "key").put("key", "Control")
-                .put("action", if (ctrlHeld) "down" else "up"))
+            binding.btnModCtrl.isSelected = ctrlHeld
+            sendKeyEvent("Control", ctrlHeld)
         }
 
         binding.btnModAlt.setOnClickListener {
             altHeld = !altHeld
-            setButtonActive(binding.btnModAlt, altHeld)
-            send(JSONObject().put("type", "key").put("key", "Alt")
-                .put("action", if (altHeld) "down" else "up"))
+            binding.btnModAlt.isSelected = altHeld
+            sendKeyEvent("Alt", altHeld)
         }
 
-        // 手机模式按键
         binding.btnBack.setOnClickListener {
             send(JSONObject().put("type", "keyevent").put("action", "back"))
         }
@@ -463,12 +651,6 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
         binding.btnKeyboardClose.setOnClickListener { hideKeyboardPanel() }
     }
 
-    private fun setButtonActive(button: android.widget.Button, active: Boolean) {
-        button.setBackgroundResource(
-            if (active) R.drawable.btn_primary_bg else R.drawable.btn_secondary_bg
-        )
-    }
-
     private fun releaseHeldKeys() {
         if (leftHeld) {
             send(JSONObject().put("type", "mouse_up")
@@ -476,11 +658,11 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
             leftHeld = false
         }
         if (ctrlHeld) {
-            send(JSONObject().put("type", "key").put("key", "Control").put("action", "up"))
+            sendKeyEvent("Control", false)
             ctrlHeld = false
         }
         if (altHeld) {
-            send(JSONObject().put("type", "key").put("key", "Alt").put("action", "up"))
+            sendKeyEvent("Alt", false)
             altHeld = false
         }
     }
@@ -489,6 +671,7 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
 
     private fun showKeyboardPanel() {
         binding.keyboardPanel.visibility = View.VISIBLE
+        binding.toolBar.visibility = View.GONE
         binding.etKeyboard.requestFocus()
         val imm = getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
         imm.showSoftInput(binding.etKeyboard, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
@@ -497,6 +680,7 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
     private fun hideKeyboardPanel() {
         binding.keyboardPanel.visibility = View.GONE
         binding.etKeyboard.setText("")
+        if (toolBarVisible && !settingsVisible) binding.toolBar.visibility = View.VISIBLE
         val imm = getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
         imm.hideSoftInputFromWindow(binding.etKeyboard.windowToken, 0)
     }
@@ -510,15 +694,11 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
             }
         }
 
-        binding.btnKbBackspace.setOnClickListener {
-            sendKey("Backspace")
-        }
+        binding.btnKbBackspace.setOnClickListener { sendKey("Backspace") }
 
-        // 外接物理键盘按回车等同于点发送
+        // 外接物理键盘在输入框里按回车等同于点发送
         binding.etKeyboard.setOnKeyListener { _, keyCode, event ->
-            if (event.action == android.view.KeyEvent.ACTION_DOWN &&
-                keyCode == android.view.KeyEvent.KEYCODE_ENTER
-            ) {
+            if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_ENTER) {
                 binding.btnKbSend.performClick()
                 true
             } else {
@@ -529,7 +709,6 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
 
     // ==================== 系统 UI ====================
 
-    /** 软键盘弹出时把输入栏顶到键盘上方，避免被遮挡 */
     private fun setupImeInsets() {
         ViewCompat.setOnApplyWindowInsetsListener(binding.keyboardPanel) { view, insets ->
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())

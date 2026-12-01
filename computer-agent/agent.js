@@ -233,6 +233,8 @@ function confirmConnection() {
 
 const BUTTON_MAP = { left: 'l', right: 'r', middle: 'm', l: 'l', r: 'r', m: 'm' };
 
+let moveCount = 0;
+
 const VK_MAP = {
     Enter: 0x0D, Tab: 0x09, Escape: 0x1B, Esc: 0x1B,
     Backspace: 0x08, Delete: 0x2E, Space: 0x20,
@@ -250,6 +252,15 @@ function forwardToScreen(msg) {
     const x = typeof msg.x === 'number' ? msg.x : null;
     const y = typeof msg.y === 'number' ? msg.y : null;
     const button = BUTTON_MAP[msg.button] || 'l';
+
+    // 移动类指令量很大，只统计不逐条打印
+    if (msg.type === 'mouse_move' || msg.type === 'swipe_move') {
+        moveCount++;
+    } else {
+        console.log(`[指令] ${msg.type}${x !== null ? ` (${Math.round(x)},${Math.round(y)})` : ''}` +
+            (moveCount ? ` [期间移动 ${moveCount} 次]` : ''));
+        moveCount = 0;
+    }
 
     switch (msg.type) {
         // 电脑端专有指令
@@ -275,6 +286,11 @@ function forwardToScreen(msg) {
         }
         case 'type':
             if (msg.text) sendToScreen({ c: 'text', t: String(msg.text) });
+            break;
+        case 'settings':
+            // 控制端下发的画质设置（分辨率/质量/帧率）
+            console.log(`[画质] 控制端设置为 ${msg.maxWidth}px q=${msg.quality} fps=${msg.fps}`);
+            sendToScreen({ c: 'cfg', maxWidth: msg.maxWidth, quality: msg.quality, fps: msg.fps });
             break;
 
         // 手机版控制页面发来的指令，映射成鼠标操作
