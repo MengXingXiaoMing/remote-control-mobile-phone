@@ -39,6 +39,18 @@
         .status { font-size: 13px; margin-top: 12px; color: #374151; }
         .status.error { color: #dc2626; }
 
+        /* 被控端配对码 */
+        .agent-code-row {
+            display: flex; align-items: center; gap: 14px;
+            margin-top: 16px; padding: 12px 16px;
+            background: #f8fafc; border-radius: 10px;
+        }
+        .agent-code-label { font-size: 13px; color: #6b7280; }
+        .agent-code {
+            font-size: 30px; font-weight: 700; letter-spacing: 5px;
+            color: #3b82f6; font-family: Consolas, monospace;
+        }
+
         /* 控制区 */
         .ctrl-screen { display: none; margin-top: 16px; }
         .ctrl-screen.show { display: block; }
@@ -126,6 +138,23 @@
                     <button id="pc-keyboard-close" class="btn">收起</button>
                 </div>
             </div>
+        </div>
+
+        <!-- 电脑被控端卡片 -->
+        <div class="card">
+            <h2>电脑被控端（用平板/手机控制这台电脑）</h2>
+            <p class="hint" style="margin-bottom:14px;">
+                点「启动被控端」后，在平板上输入下方配对码即可控制这台电脑。关闭本网页会自动停止并释放。
+            </p>
+            <div class="btns" style="margin-top:0;">
+                <button class="btn btn-primary" id="btn-agent-start">启动被控端</button>
+                <button class="btn btn-gray" id="btn-agent-stop">停止</button>
+            </div>
+            <div class="agent-code-row">
+                <span class="agent-code-label">配对码</span>
+                <span class="agent-code" id="agent-code">------</span>
+            </div>
+            <div class="status" id="agent-status">未启动</div>
         </div>
 
         <!-- 服务器配置卡片 -->
@@ -602,6 +631,64 @@
             if (text) ctrlSend({ type: 'text', text: text });
             e.target.value = '';
         });
+
+        // ================= 电脑被控端 =================
+        function setAgentStatus(text, isError) {
+            const s = $('agent-status');
+            s.textContent = text;
+            s.className = 'status' + (isError ? ' error' : '');
+        }
+
+        async function refreshAgent() {
+            try {
+                const r = await fetch('/api/agent/status');
+                const d = await r.json();
+                if (d.running) {
+                    $('agent-code').textContent = d.code || '启动中…';
+                    setAgentStatus(d.code ? '运行中，平板输入配对码即可连接' : '正在启动…');
+                } else {
+                    $('agent-code').textContent = '------';
+                    setAgentStatus('未启动');
+                }
+            } catch (e) {
+                setAgentStatus('无法获取状态', true);
+            }
+        }
+
+        $('btn-agent-start').addEventListener('click', async () => {
+            $('btn-agent-start').disabled = true;
+            setAgentStatus('正在启动…');
+            try {
+                await fetch('/api/agent/start', { method: 'POST' });
+                await refreshAgent();
+            } catch (e) {
+                setAgentStatus('启动失败：' + e.message, true);
+            } finally {
+                $('btn-agent-start').disabled = false;
+            }
+        });
+
+        $('btn-agent-stop').addEventListener('click', async () => {
+            try {
+                await fetch('/api/agent/stop', { method: 'POST' });
+                await refreshAgent();
+            } catch (e) {
+                setAgentStatus('停止失败：' + e.message, true);
+            }
+        });
+
+        // 心跳：网页关掉后服务端收不到心跳，会自动停掉被控端
+        setInterval(() => {
+            fetch('/api/agent/heartbeat', { method: 'POST' }).catch(() => {});
+        }, 5000);
+
+        // 关闭页面时立即释放
+        window.addEventListener('beforeunload', () => {
+            try { navigator.sendBeacon('/api/agent/stop'); } catch (e) { /* 忽略 */ }
+        });
+
+        refreshAgent();
+        setInterval(refreshAgent, 3000);
 
         // ================= 部署 + 日志 =================
         function setStatus(msg) { $('status').textContent = msg; }

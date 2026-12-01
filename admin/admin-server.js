@@ -161,6 +161,97 @@ function readBody(req) {
     });
 }
 
+// ============================================================
+// 电脑被控端管理：在网页里启动/停止，关闭页面后自动断开
+// ============================================================
+const { spawn, exec } = require('child_process');
+
+const AGENT_DIR = path.join(ROOT, 'computer-agent');
+const HEARTBEAT_TIMEOUT = 15000;  // 页面关闭 15 秒没心跳就自动停止
+const HEARTBEAT_CHECK = 5000;
+const AGENT_LOG_LIMIT = 40;
+
+let agentProc = null;
+let agentCode = '';
+let agentLastBeat = 0;
+let agentLogs = [];
+
+function pushAgentLog(text) {
+    const lines = text.split(/\r?\n/).filter(l => l.trim());
+    for (const line of lines) {
+        agentLogs.push(line);
+        if (agentLogs.length > AGENT_LOG_LIMIT) agentLogs.shift();
+    }
+}
+
+function agentStatus() {
+    return {
+        running: !!(agentProc && !agentProc.killed),
+        code: agentCode,
+        pid: agentProc ? agentProc.pid : 0,
+        logs: agentLogs.slice(-AGENT_LOG_LIMIT)
+    };
+}
+
+function startAgent() {
+    if (agentProc && !agentProc.killed) return agentStatus();
+
+    agentCode = '';
+    agentLogs = [];
+    agentLastBeat = Date.now();
+
+    agentProc = spawn(process.execPath, [path.join(AGENT_DIR, 'agent.js')], {
+        cwd: AGENT_DIR,
+        windowsHide: true,
+        env: process.env
+    });
+
+    agentProc.stdout.on('data', (chunk) => {
+        const text = chunk.toString();
+        pushAgentLog(text);
+        const m = text.match(/配对码:\s*(\d{6})/);
+        if (m) agentCode = m[1];
+    });
+
+    agentProc.stderr.on('data', (chunk) => pushAgentLog(chunk.toString()));
+
+    agentProc.on('exit', () => {
+        pushAgentLog('[被控端已停止]');
+        agentProc = null;
+        agentCode = '';
+        agentLastBeat = 0;
+    });
+
+    agentProc.on('error', (e) => {
+        pushAgentLog('启动失败: ' + e.message);
+        agentProc = null;
+        agentCode = '';
+    });
+
+    return agentStatus();
+}
+
+function stopAgent() {
+    if (!agentProc) {
+        agentCode = '';
+        return;
+    }
+    const pid = agentProc.pid;
+    agentProc = null;
+    agentCode = '';
+    agentLastBeat = 0;
+    // Windows 下要结束整个进程树，否则截屏子进程会残留
+    exec(`taskkill /PID ${pid} /T /F`, () => {});
+}
+
+// 心跳超时说明网页已经关了，自动停掉被控端释放资源
+setInterval(() => {
+    if (agentProc && agentLastBeat > 0 && Date.now() - agentLastBeat > HEARTBEAT_TIMEOUT) {
+        console.log('[被控端] 网页已关闭，自动停止');
+        stopAgent();
+    }
+}, HEARTBEAT_CHECK);
+
 const server = http.createServer(async (req, res) => {
     const url = (req.url || '').split('?')[0];
 
@@ -195,6 +286,34 @@ const server = http.createServer(async (req, res) => {
         } catch (e) {
             sendJson(res, 500, { ok: false, error: e.message });
         }
+        return;
+    }
+
+    if (req.method === 'POST' && url === '/api/agent/start') {
+        try {
+            const result = startAgent();
+            // 等一小会儿让 agent 打印配对码
+            setTimeout(() => sendJson(res, 200, { ok: true, ...agentStatus() }), 1200);
+        } catch (e) {
+            sendJson(res, 500, { ok: false, error: e.message });
+        }
+        return;
+    }
+
+    if (req.method === 'POST' && url === '/api/agent/stop') {
+        stopAgent();
+        sendJson(res, 200, { ok: true });
+        return;
+    }
+
+    if (req.method === 'GET' && url === '/api/agent/status') {
+        sendJson(res, 200, { ok: true, ...agentStatus() });
+        return;
+    }
+
+    if (req.method === 'POST' && url === '/api/agent/heartbeat') {
+        agentLastBeat = Date.now();
+        sendJson(res, 200, { ok: true });
         return;
     }
 
