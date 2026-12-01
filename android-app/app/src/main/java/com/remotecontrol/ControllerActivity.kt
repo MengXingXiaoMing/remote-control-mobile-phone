@@ -115,6 +115,10 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
     private var ctrlHeld = false
     private var altHeld = false
 
+    // 拖拽模式：点「拖拽」后，下一次在画面上滑动就是按住左键拖动
+    private var dragMode = false
+    private var dragActive = false
+
     // FPS 统计
     private var frameCount = 0
     private val fpsRunnable = object : Runnable {
@@ -152,7 +156,10 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
         binding.btnConnect.setOnClickListener { startConnect() }
         binding.btnCancel.setOnClickListener { finish() }
         binding.btnDisconnect.setOnClickListener { finish() }
-        binding.btnBarToggle.setOnClickListener { toggleToolBar() }
+        binding.fab.setOnClickListener {
+            toolBarVisible = true
+            refreshUi()
+        }
 
         setupGestures()
         setupToolButtons()
@@ -209,10 +216,10 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
 
             binding.connectPanel.visibility = View.GONE
             binding.ivScreen.visibility = View.VISIBLE
-            binding.topBar.visibility = View.VISIBLE
-            toolBarVisible = true
-            binding.toolBar.visibility = View.VISIBLE
+            toolBarVisible = false
+            settingsVisible = false
             applyModeToToolBar()
+            refreshUi()
 
             binding.tvFps.post(fpsRunnable)
             // 把用户选好的画质下发给被控端
@@ -277,16 +284,29 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
         releaseHeldKeys()
         binding.connectPanel.visibility = View.VISIBLE
         binding.ivScreen.visibility = View.GONE
-        binding.topBar.visibility = View.GONE
-        binding.toolBar.visibility = View.GONE
-        binding.keyboardPanel.visibility = View.GONE
-        binding.settingsPanel.visibility = View.GONE
+        toolBarVisible = false
+        settingsVisible = false
+        dragMode = false
+        dragActive = false
+        binding.btnLeft.isSelected = false
         binding.cursorDot.visibility = View.GONE
         binding.ivScreen.setImageDrawable(null)
         currentBitmap?.recycle()
         currentBitmap = null
-        settingsVisible = false
         binding.tvFps.removeCallbacks(fpsRunnable)
+        refreshUi()
+    }
+
+    /** 统一控制悬浮球、工具栏、键盘、设置面板的显示关系 */
+    private fun refreshUi() {
+        val keyboardShowing = binding.keyboardPanel.visibility == View.VISIBLE
+        val showSettings = settingsVisible
+        val showToolBar = toolBarVisible && !showSettings && !keyboardShowing
+        val showFab = isPaired && !toolBarVisible && !showSettings && !keyboardShowing
+
+        binding.settingsPanel.visibility = if (showSettings) View.VISIBLE else View.GONE
+        binding.toolBar.visibility = if (showToolBar) View.VISIBLE else View.GONE
+        binding.fab.visibility = if (showFab) View.VISIBLE else View.GONE
     }
 
     // ==================== 画面与手势 ====================
@@ -329,7 +349,25 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
     private fun handlePcTouch(event: MotionEvent) {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                // 工具栏展开时，这一下只用来收起工具栏
+                if (toolBarVisible) {
+                    toolBarVisible = false
+                    refreshUi()
+                    return
+                }
+
                 val p = toFrameCoords(event.x, event.y) ?: return
+
+                // 拖拽模式：直接按下左键，后续移动即为拖动
+                if (dragMode) {
+                    dragActive = true
+                    cursorX = p.first
+                    cursorY = p.second
+                    updateCursorDot(event.x, event.y)
+                    send(JSONObject().put("type", "mouse_down")
+                        .put("x", p.first).put("y", p.second).put("button", "left"))
+                    return
+                }
 
                 // 外接鼠标右键按下时直接发右键
                 if (event.buttonState and MotionEvent.BUTTON_SECONDARY != 0) {
@@ -358,6 +396,13 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
             }
 
             MotionEvent.ACTION_MOVE -> {
+                if (dragActive) {
+                    val p = toFrameCoords(event.x, event.y) ?: return
+                    updateCursorDot(event.x, event.y)
+                    sendMouseMove(p.first, p.second)
+                    return
+                }
+
                 if (event.pointerCount >= 2) {
                     val centerY = (event.getY(0) + event.getY(1)) / 2f
                     wheelAcc += lastTwoFingerY - centerY
@@ -386,6 +431,16 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
             }
 
             MotionEvent.ACTION_UP -> {
+                if (dragActive) {
+                    dragActive = false
+                    dragMode = false
+                    binding.btnLeft.isSelected = false
+                    val p = toFrameCoords(event.x, event.y) ?: return
+                    send(JSONObject().put("type", "mouse_up")
+                        .put("x", p.first).put("y", p.second).put("button", "left"))
+                    return
+                }
+
                 binding.ivScreen.removeCallbacks(longPressRunnable)
                 if (longPressed) {
                     longPressed = false
@@ -398,6 +453,13 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
 
             MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_CANCEL -> {
                 binding.ivScreen.removeCallbacks(longPressRunnable)
+                if (dragActive) {
+                    dragActive = false
+                    dragMode = false
+                    binding.btnLeft.isSelected = false
+                    send(JSONObject().put("type", "mouse_up")
+                        .put("x", cursorX).put("y", cursorY).put("button", "left"))
+                }
             }
         }
     }
@@ -405,6 +467,11 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
     private fun handlePhoneTouch(event: MotionEvent) {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                if (toolBarVisible) {
+                    toolBarVisible = false
+                    refreshUi()
+                    return
+                }
                 val p = toFrameCoords(event.x, event.y) ?: return
                 downX = p.first
                 downY = p.second
@@ -609,8 +676,7 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
 
     private fun showSettings(show: Boolean) {
         settingsVisible = show
-        binding.settingsPanel.visibility = if (show) View.VISIBLE else View.GONE
-        binding.toolBar.visibility = if (show || !toolBarVisible) View.GONE else View.VISIBLE
+        refreshUi()
     }
 
     // ==================== 工具栏 ====================
@@ -628,33 +694,15 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
         if (!isPcMode) binding.keyboardPanel.visibility = View.GONE
     }
 
-    private fun toggleToolBar() {
-        if (settingsVisible) return
-        toolBarVisible = !toolBarVisible
-        binding.toolBar.visibility = if (toolBarVisible) View.VISIBLE else View.GONE
-    }
-
     private fun setupToolButtons() {
-        // 左键：按住期间保持按下，松手立即释放，避免卡在按下状态
-        binding.btnLeft.setOnTouchListener { view, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    leftHeld = true
-                    view.isSelected = true
-                    send(JSONObject().put("type", "mouse_down")
-                        .put("x", cursorX).put("y", cursorY).put("button", "left"))
-                    true
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    leftHeld = false
-                    view.isSelected = false
-                    send(JSONObject().put("type", "mouse_up")
-                        .put("x", cursorX).put("y", cursorY).put("button", "left"))
-                    view.performClick()
-                    true
-                }
-                else -> false
-            }
+        // 拖拽：点一下进入拖拽模式，之后在画面上滑动即为按住左键拖动
+        binding.btnLeft.setOnClickListener {
+            dragMode = true
+            dragActive = false
+            binding.btnLeft.isSelected = true
+            toolBarVisible = false
+            refreshUi()
+            toast("现在在画面上拖动就能拖拽窗口")
         }
 
         binding.btnRight.setOnClickListener {
@@ -712,7 +760,7 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
 
     private fun showKeyboardPanel() {
         binding.keyboardPanel.visibility = View.VISIBLE
-        binding.toolBar.visibility = View.GONE
+        refreshUi()
         binding.etKeyboard.requestFocus()
         val imm = getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
         imm.showSoftInput(binding.etKeyboard, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
@@ -721,7 +769,8 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
     private fun hideKeyboardPanel() {
         binding.keyboardPanel.visibility = View.GONE
         binding.etKeyboard.setText("")
-        if (toolBarVisible && !settingsVisible) binding.toolBar.visibility = View.VISIBLE
+        toolBarVisible = false
+        refreshUi()
         val imm = getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
         imm.hideSoftInputFromWindow(binding.etKeyboard.windowToken, 0)
     }

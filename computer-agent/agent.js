@@ -183,6 +183,8 @@ function connect() {
     ws.on('close', (code) => {
         const wasConfirmed = confirmed;
         confirmed = false;
+        // 连接断了也要恢复系统的息屏策略
+        if (wasConfirmed) sendToScreen({ c: 'awake', on: false });
         if (wasConfirmed) {
             console.log(`[服务器] 连接已断开（码 ${code}），3 秒后重连...`);
         }
@@ -224,6 +226,8 @@ function handleServerMessage(msg) {
         case 'paired':
             confirmed = true;
             console.log('[状态] 控制端已接入，开始传输画面');
+            // 有人控制期间不让电脑息屏
+            sendToScreen({ c: 'awake', on: true });
             break;
         case 'queued':
             console.log(`[状态] 服务器繁忙，当前排队第 ${msg.position} 位`);
@@ -231,6 +235,7 @@ function handleServerMessage(msg) {
         case 'controller_disconnected':
             confirmed = false;
             console.log('[状态] 控制端已断开，等待新的连接...');
+            sendToScreen({ c: 'awake', on: false });
             break;
         default:
             forwardToScreen(msg);

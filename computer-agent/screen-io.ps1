@@ -59,6 +59,9 @@ public class RemoteInput {
     [DllImport("gdi32.dll")] public static extern bool StretchBlt(IntPtr hdcDest, int xDest, int yDest, int wDest, int hDest, IntPtr hdcSrc, int xSrc, int ySrc, int wSrc, int hSrc, uint rop);
     [DllImport("gdi32.dll")] public static extern int SetStretchBltMode(IntPtr hdc, int mode);
 
+    // 控制期间阻止系统息屏 / 睡眠
+    [DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint esFlags);
+
     public const uint MOVE = 0x0001;
     public const uint LEFTDOWN = 0x0002, LEFTUP = 0x0004;
     public const uint RIGHTDOWN = 0x0008, RIGHTUP = 0x0010;
@@ -179,6 +182,17 @@ function Invoke-Command([string]$line) {
         }
         'text' {
             [RemoteInput]::TypeText([string]$o.t)
+        }
+        'awake' {
+            # 控制期间保持屏幕常亮，断开后恢复系统原本的息屏策略
+            $ES_CONTINUOUS = [uint32]2147483648
+            if ($o.on) {
+                [RemoteInput]::SetThreadExecutionState($ES_CONTINUOUS -bor [uint32]3) | Out-Null
+                Write-Log "keep awake ON"
+            } else {
+                [RemoteInput]::SetThreadExecutionState($ES_CONTINUOUS) | Out-Null
+                Write-Log "keep awake OFF"
+            }
         }
         'cfg' {
             # 运行时调整画质：分辨率变了就重建位图，质量/帧率直接生效
