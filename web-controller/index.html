@@ -11,7 +11,7 @@
     <div id="connect-screen" class="screen active">
         <div class="connect-container">
             <h1>远程控制</h1>
-            <p class="subtitle">输入配对码连接到设备</p>
+            <p class="subtitle">输入配对码连接手机或电脑</p>
             <div class="input-group">
                 <label for="server-url">服务器地址</label>
                 <input type="text" id="server-url" placeholder="wss://服务器地址:3000">
@@ -33,21 +33,62 @@
         </div>
         <div id="canvas-container">
             <canvas id="screen-canvas"></canvas>
+            <div id="cursor-dot" class="hidden"></div>
             <div id="loading-overlay">等待画面传输...</div>
         </div>
+
+        <!-- 键盘输入区（电脑模式） -->
+        <div id="keyboard-panel" class="hidden">
+            <input type="text" id="keyboard-input" autocomplete="off" autocorrect="off"
+                   autocapitalize="off" spellcheck="false" placeholder="在此输入，内容会直接发送到电脑">
+            <button id="btn-keyboard-close" class="btn-small">收起键盘</button>
+        </div>
+
         <div id="control-bar">
-            <button id="btn-back" class="btn-control" title="返回">
-                <svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
-                返回
-            </button>
-            <button id="btn-home" class="btn-control" title="主页">
-                <svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
-                主页
-            </button>
-            <button id="btn-recents" class="btn-control" title="最近任务">
-                <svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M4 8h4V4H4v4zm6 12h4v-4h-4v4zm-6 0h4v-4H4v4zm0-6h4v-4H4v4zm6 0h4v-4h-4v4zm6-10v4h4V4h-4zm-6 4h4V4h-4v4zm6 6h4v-4h-4v4zm0 6h4v-4h-4v4z"/></svg>
-                任务
-            </button>
+            <!-- 手机模式 -->
+            <div id="phone-controls" class="control-group">
+                <button id="btn-back" class="btn-control" title="返回">
+                    <svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+                    返回
+                </button>
+                <button id="btn-home" class="btn-control" title="主页">
+                    <svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+                    主页
+                </button>
+                <button id="btn-recents" class="btn-control" title="最近任务">
+                    <svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M4 8h4V4H4v4zm6 12h4v-4h-4v4zm-6 0h4v-4H4v4zm0-6h4v-4H4v4zm6 0h4v-4h-4v4zm6-10v4h4V4h-4zm-6 4h4V4h-4v4zm6 6h4v-4h-4v4zm0 6h4v-4h-4v4z"/></svg>
+                    任务
+                </button>
+            </div>
+
+            <!-- 电脑模式 -->
+            <div id="pc-controls" class="control-group">
+                <button id="btn-left" class="btn-control" title="按住左键，可在画面上拖拽">
+                    <svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M13 1.07V9h7c0-4.08-3.05-7.44-7-7.93zM4 15c0 4.42 3.58 8 8 8s8-3.58 8-8v-4H4v4zm0-6h7V1.07C7.05 1.56 4 4.92 4 9z"/></svg>
+                    左键
+                </button>
+                <button id="btn-right" class="btn-control" title="右键单击">
+                    <svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M13 1.07V9h7c0-4.08-3.05-7.44-7-7.93zM4 15c0 4.42 3.58 8 8 8s8-3.58 8-8v-4H4v4zm0-6h7V1.07C7.05 1.56 4 4.92 4 9z"/></svg>
+                    右键
+                </button>
+                <button id="btn-wheel-up" class="btn-control" title="向上滚动">
+                    <svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M12 4l8 8h-6v8h-4v-8H4z"/></svg>
+                    上滚
+                </button>
+                <button id="btn-wheel-down" class="btn-control" title="向下滚动">
+                    <svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M12 20l-8-8h6V4h4v8h6z"/></svg>
+                    下滚
+                </button>
+                <button id="btn-keyboard" class="btn-control" title="打开键盘输入">
+                    <svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M20 5H4c-1.1 0-1.99.9-1.99 2L2 17c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm-9 3h2v2h-2V8zm0 3h2v2h-2v-2zM8 8h2v2H8V8zm0 3h2v2H8v-2zm-1 2H5v-2h2v2zm0-3H5V8h2v2zm9 7H8v-2h8v2zm0-4h-2v-2h2v2zm0-3h-2V8h2v2zm3 3h-2v-2h2v2zm0-3h-2V8h2v2z"/></svg>
+                    键盘
+                </button>
+                <button id="btn-esc" class="btn-control" title="Esc">Esc</button>
+                <button id="btn-enter" class="btn-control" title="回车">Enter</button>
+                <button id="btn-mod-ctrl" class="btn-control mod-key" title="Ctrl 组合键">Ctrl</button>
+                <button id="btn-mod-alt" class="btn-control mod-key" title="Alt 组合键">Alt</button>
+            </div>
+
             <button id="btn-disconnect" class="btn-control btn-danger" title="断开连接">
                 <svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M7 11v2h10v-2H7zm5-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/></svg>
                 断开

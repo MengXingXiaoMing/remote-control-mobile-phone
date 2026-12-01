@@ -1,0 +1,358 @@
+/**
+ * 电脑被控端 —— 让平板/手机通过浏览器远程控制这台电脑
+ *
+ * 工作方式：
+ *   1. 启动 screen-io.ps1 子进程负责截屏和键鼠注入
+ *   2. 连接中继服务器并注册为被控端（role=device）
+ *   3. 把屏幕帧推给中继，把控制端的按键鼠标指令转发给子进程
+ */
+
+const { spawn } = require('child_process');
+const path = require('path');
+const fs = require('fs');
+const os = require('os');
+const WebSocket = require('ws');
+
+const CONFIG_FILE = path.join(__dirname, 'config.json');
+
+const defaults = {
+    server: '',
+    code: '',
+    maxWidth: 1280,
+    quality: 50,
+    fps: 15
+};
+
+let config = Object.assign({}, defaults);
+try {
+    if (fs.existsSync(CONFIG_FILE)) {
+        config = Object.assign(config, JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')));
+    }
+} catch (e) {
+    console.error('读取 config.json 失败:', e.message);
+}
+
+// 没有单独配置服务器地址时，复用项目根目录 config.txt 里的 SERVER_IP
+if (!config.server) {
+    const rootConfig = path.join(__dirname, '..', 'config.txt');
+    try {
+        if (fs.existsSync(rootConfig)) {
+            const m = fs.readFileSync(rootConfig, 'utf8').match(/SERVER_IP\s*=\s*([^\s#]+)/);
+            if (m && m[1]) {
+                config.server = `wss://${m[1]}:3000`;
+                console.log(`已从 config.txt 读取服务器地址：${m[1]}`);
+            }
+        }
+    } catch (e) {
+        // 读不到就走下面的报错提示
+    }
+}
+
+if (!config.server || config.server.indexOf('你的服务器IP') >= 0) {
+    console.error('');
+    console.error('未找到中继服务器地址，请任选一种方式配置：');
+    console.error('  1) 在项目根目录 config.txt 里写：SERVER_IP=你的服务器IP');
+    console.error('  2) 或在 computer-agent\\config.json 里写："server": "wss://你的服务器IP:3000"');
+    console.error('');
+    process.exit(1);
+}
+
+// 配对码：配置里固定就沿用，否则每次启动随机生成
+let pairingCode = String(config.code || '').trim();
+if (!pairingCode) {
+    pairingCode = String(Math.floor(100000 + Math.random() * 900000));
+}
+
+let ws = null;
+let confirmed = false;
+let shouldReconnect = true;
+let reconnectTimer = null;
+let ps = null;
+
+// ============ 截屏 / 输入子进程 ============
+
+function startScreenIo() {
+    const script = path.join(__dirname, 'screen-io.ps1');
+    ps = spawn('powershell.exe', [
+        '-NoProfile',
+        '-ExecutionPolicy', 'Bypass',
+        '-File', script,
+        '-MaxWidth', String(config.maxWidth),
+        '-Quality', String(config.quality),
+        '-Fps', String(config.fps)
+    ], { windowsHide: true });
+
+    let stdoutBuf = '';
+    ps.stdout.on('data', (chunk) => {
+        stdoutBuf += chunk.toString('ascii');
+        let idx;
+        while ((idx = stdoutBuf.indexOf('\n')) >= 0) {
+            const line = stdoutBuf.slice(0, idx).trim();
+            stdoutBuf = stdoutBuf.slice(idx + 1);
+            if (line.startsWith('F') && line.length > 1) {
+                sendFrame(Buffer.from(line.slice(1), 'base64'));
+            }
+        }
+        // 防止异常情况下缓冲区无限增长
+        if (stdoutBuf.length > 8 * 1024 * 1024) {
+            stdoutBuf = '';
+        }
+    });
+
+    ps.stderr.on('data', (chunk) => {
+        const text = chunk.toString().trim();
+        if (text) console.log('[截屏]', text);
+    });
+
+    ps.on('exit', (code) => {
+        console.log(`[截屏] 子进程退出（码 ${code}）`);
+        ps = null;
+        if (shouldReconnect) {
+            console.log('[截屏] 3 秒后重启截屏进程...');
+            setTimeout(startScreenIo, 3000);
+        }
+    });
+
+    ps.on('error', (err) => {
+        console.error('[截屏] 启动失败:', err.message);
+    });
+}
+
+function sendToScreen(cmd) {
+    if (ps && ps.stdin.writable) {
+        ps.stdin.write(JSON.stringify(cmd) + '\n');
+    }
+}
+
+// ============ 连接中继服务器 ============
+
+function connect() {
+    // 服务器用的是自签名证书，这里不做证书链校验（与手机被控端等同级别信任）
+    ws = new WebSocket(config.server, {
+        rejectUnauthorized: false,
+        handshakeTimeout: 10000
+    });
+
+    ws.on('open', () => {
+        console.log('[服务器] 已连接，正在注册...');
+        ws.send(JSON.stringify({
+            type: 'register',
+            role: 'device',
+            code: pairingCode,
+            deviceInfo: {
+                platform: 'windows',
+                model: os.hostname(),
+                os: `Windows ${os.release()}`
+            }
+        }));
+    });
+
+    ws.on('message', (data, isBinary) => {
+        if (isBinary) return;
+        let msg;
+        try {
+            msg = JSON.parse(data.toString());
+        } catch (e) {
+            return;
+        }
+        handleServerMessage(msg);
+    });
+
+    ws.on('close', (code) => {
+        const wasConfirmed = confirmed;
+        confirmed = false;
+        if (wasConfirmed) {
+            console.log(`[服务器] 连接已断开（码 ${code}），3 秒后重连...`);
+        }
+        scheduleReconnect();
+    });
+
+    ws.on('error', (err) => {
+        console.log('[服务器] 连接错误:', err.message);
+    });
+}
+
+function scheduleReconnect() {
+    if (!shouldReconnect) return;
+    if (reconnectTimer) return;
+    reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        if (shouldReconnect) connect();
+    }, 3000);
+}
+
+function handleServerMessage(msg) {
+    switch (msg.type) {
+        case 'registered': {
+            const assigned = String(msg.code || '');
+            if (assigned && assigned !== pairingCode) {
+                pairingCode = assigned;
+                console.log(`[服务器] 配对码已被占用，服务器重新分配：${pairingCode}`);
+            }
+            printPairingBanner();
+            break;
+        }
+        case 'controller_request':
+            console.log('');
+            console.log('>>> 有控制端请求连接，正在等待本机确认...');
+            console.log('>>> 本版本自动接受（如需手动确认请告知）');
+            // 自动确认：电脑被控端无人值守，直接放行
+            confirmConnection();
+            break;
+        case 'paired':
+            confirmed = true;
+            console.log('[状态] 控制端已接入，开始传输画面');
+            break;
+        case 'queued':
+            console.log(`[状态] 服务器繁忙，当前排队第 ${msg.position} 位`);
+            break;
+        case 'controller_disconnected':
+            confirmed = false;
+            console.log('[状态] 控制端已断开，等待新的连接...');
+            break;
+        default:
+            forwardToScreen(msg);
+            break;
+    }
+}
+
+function confirmConnection() {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'confirm_connection' }));
+    }
+}
+
+// ============ 控制指令转发 ============
+
+const BUTTON_MAP = { left: 'l', right: 'r', middle: 'm', l: 'l', r: 'r', m: 'm' };
+
+const VK_MAP = {
+    Enter: 0x0D, Tab: 0x09, Escape: 0x1B, Esc: 0x1B,
+    Backspace: 0x08, Delete: 0x2E, Space: 0x20,
+    ArrowLeft: 0x25, ArrowUp: 0x26, ArrowRight: 0x27, ArrowDown: 0x28,
+    Home: 0x24, End: 0x23, PageUp: 0x21, PageDown: 0x22,
+    Control: 0x11, ControlLeft: 0x11, ControlRight: 0x11,
+    Shift: 0x10, ShiftLeft: 0x10, ShiftRight: 0x10,
+    Alt: 0x12, AltLeft: 0x12, AltRight: 0x12,
+    Meta: 0x5B, MetaLeft: 0x5B, MetaRight: 0x5C,
+    CapsLock: 0x14, F1: 0x70, F2: 0x71, F3: 0x72, F4: 0x73, F5: 0x74,
+    F6: 0x75, F7: 0x76, F8: 0x77, F9: 0x78, F10: 0x79, F11: 0x7A, F12: 0x7B
+};
+
+function forwardToScreen(msg) {
+    const x = typeof msg.x === 'number' ? msg.x : null;
+    const y = typeof msg.y === 'number' ? msg.y : null;
+    const button = BUTTON_MAP[msg.button] || 'l';
+
+    switch (msg.type) {
+        // 电脑端专有指令
+        case 'mouse_move':
+            if (x !== null) sendToScreen({ c: 'mv', x, y });
+            break;
+        case 'mouse_down':
+            sendToScreen({ c: 'down', x, y, b: button });
+            break;
+        case 'mouse_up':
+            sendToScreen({ c: 'up', x, y, b: button });
+            break;
+        case 'mouse_click':
+            sendToScreen({ c: 'click', x, y, b: button });
+            break;
+        case 'wheel':
+            sendToScreen({ c: 'wheel', d: msg.delta || 0 });
+            break;
+        case 'key': {
+            const vk = VK_MAP[msg.key] || (typeof msg.vk === 'number' ? msg.vk : 0);
+            if (vk) sendToScreen({ c: 'key', vk, a: msg.action === 'up' ? 'up' : 'down' });
+            break;
+        }
+        case 'type':
+            if (msg.text) sendToScreen({ c: 'text', t: String(msg.text) });
+            break;
+
+        // 手机版控制页面发来的指令，映射成鼠标操作
+        case 'tap':
+            if (x !== null) sendToScreen({ c: 'click', x, y, b: 'l' });
+            break;
+        case 'swipe_move':
+            if (x !== null) sendToScreen({ c: 'mv', x, y });
+            break;
+        case 'swipe':
+            // 拖动：先按下起点，移到终点，再抬起
+            if (x !== null && typeof msg.x2 === 'number') {
+                sendToScreen({ c: 'down', x: msg.x1, y: msg.y1, b: 'l' });
+                sendToScreen({ c: 'mv', x: msg.x2, y: msg.y2 });
+                sendToScreen({ c: 'up', x: msg.x2, y: msg.y2, b: 'l' });
+            }
+            break;
+        case 'keyevent':
+            handleKeyEvent(msg.action);
+            break;
+        default:
+            break;
+    }
+}
+
+// 手机版按键映射到 Windows 快捷键
+function handleKeyEvent(action) {
+    switch (action) {
+        case 'back':
+            sendToScreen({ c: 'key', vk: 0x0D, a: 'down' });
+            sendToScreen({ c: 'key', vk: 0x0D, a: 'up' });
+            break;
+        case 'home':
+            sendToScreen({ c: 'key', vk: 0x5B, a: 'down' });
+            sendToScreen({ c: 'key', vk: 0x44, a: 'down' });
+            sendToScreen({ c: 'key', vk: 0x44, a: 'up' });
+            sendToScreen({ c: 'key', vk: 0x5B, a: 'up' });
+            break;
+        case 'recents':
+            // Alt+Tab 切换窗口
+            sendToScreen({ c: 'key', vk: 0x12, a: 'down' });
+            sendToScreen({ c: 'key', vk: 0x09, a: 'down' });
+            sendToScreen({ c: 'key', vk: 0x09, a: 'up' });
+            sendToScreen({ c: 'key', vk: 0x12, a: 'up' });
+            break;
+        default:
+            break;
+    }
+}
+
+// ============ 画面推送 ============
+
+// 网络拥塞时直接丢帧，避免延迟越积越大
+const MAX_BUFFERED = 512 * 1024;
+
+function sendFrame(jpeg) {
+    if (!confirmed || !ws || ws.readyState !== WebSocket.OPEN) return;
+    if (ws.bufferedAmount > MAX_BUFFERED) return;
+    ws.send(jpeg);
+}
+
+// ============ 启动 ============
+
+function printPairingBanner() {
+    console.log('');
+    console.log('========================================');
+    console.log('  电脑已被控端已就绪');
+    console.log('========================================');
+    console.log(`  配对码:  ${pairingCode}`);
+    console.log(`  主机名:  ${os.hostname()}`);
+    console.log('');
+    console.log('  在平板/手机浏览器打开控制页面，');
+    console.log('  输入上面的配对码即可控制这台电脑。');
+    console.log('========================================');
+    console.log('');
+}
+
+process.on('SIGINT', () => {
+    console.log('\n正在退出...');
+    shouldReconnect = false;
+    if (ps) { try { ps.kill(); } catch (e) { /* 忽略 */ } }
+    if (ws) { try { ws.close(); } catch (e) { /* 忽略 */ } }
+    process.exit(0);
+});
+
+console.log('正在启动电脑被控端...');
+startScreenIo();
+connect();

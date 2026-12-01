@@ -1,0 +1,12 @@
+{
+  "name": "remote-pc-agent",
+  "version": "1.0.0",
+  "description": "电脑被控端：让平板/手机通过浏览器远程控制这台电脑",
+  "main": "agent.js",
+  "scripts": {
+    "start": "node agent.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

@@ -54,6 +54,15 @@
         .ctrl-bar { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
         .ctrl-bar .btn { background: #4b5563; }
         .ctrl-bar .btn.danger { background: #ef4444; }
+        .ctrl-bar .btn.active { background: #3b82f6; }
+        .hidden { display: none !important; }
+        #pc-keyboard-panel { display: flex; gap: 10px; margin-top: 12px; }
+        #pc-keyboard-input {
+            flex: 1; padding: 9px 11px; border: 1px solid #d1d5db;
+            border-radius: 8px; font-size: 14px; outline: none;
+        }
+        #pc-keyboard-input:focus { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59,130,246,.15); }
+        #pc-keyboard-panel .btn { background: #6b7280; }
 
         .output {
             background: #0f172a; color: #d1fae5; border-radius: 10px;
@@ -94,11 +103,27 @@
                     <canvas id="ctrl-canvas"></canvas>
                     <div class="ctrl-loading" id="ctrl-loading">等待画面传输...</div>
                 </div>
-                <div class="ctrl-bar">
+                <div class="ctrl-bar" id="ctrl-bar-phone">
                     <button id="btn-back" class="btn">返回</button>
                     <button id="btn-home" class="btn">主页</button>
                     <button id="btn-recents" class="btn">任务</button>
                     <button id="btn-disconnect" class="btn danger">断开</button>
+                </div>
+                <div class="ctrl-bar hidden" id="ctrl-bar-pc">
+                    <button id="btn-pc-left" class="btn">左键</button>
+                    <button id="btn-pc-right" class="btn">右键</button>
+                    <button id="btn-pc-wheel-up" class="btn">上滚</button>
+                    <button id="btn-pc-wheel-down" class="btn">下滚</button>
+                    <button id="btn-pc-keyboard" class="btn">键盘</button>
+                    <button id="btn-pc-esc" class="btn">Esc</button>
+                    <button id="btn-pc-enter" class="btn">Enter</button>
+                    <button id="btn-pc-ctrl" class="btn">Ctrl</button>
+                    <button id="btn-pc-alt" class="btn">Alt</button>
+                    <button id="btn-disconnect-pc" class="btn danger">断开</button>
+                </div>
+                <div id="pc-keyboard-panel" class="hidden">
+                    <input id="pc-keyboard-input" placeholder="在此输入，内容会直接发送到电脑">
+                    <button id="pc-keyboard-close" class="btn">收起</button>
                 </div>
             </div>
         </div>
@@ -164,6 +189,17 @@
         let ctrlLastMove = 0;
         let ctrlBlobUrl = null;
 
+        // 电脑模式状态
+        let ctrlIsPc = false;
+        let ctrlPcCursor = { x: 0, y: 0 };
+        let ctrlLeftHeld = false;
+        let ctrlMods = { ctrl: false, alt: false };
+        const ctrlPcTouch = {
+            startX: 0, startY: 0, startTime: 0,
+            moved: false, longPressed: false,
+            longTimer: null, wheelAcc: 0, lastY: 0
+        };
+
         function setCtrlStatus(msg, type) {
             const s = $('ctrl-status');
             s.textContent = msg;
@@ -223,11 +259,16 @@
 
         function handleCtrlMessage(msg) {
             switch (msg.type) {
-                case 'paired':
+                case 'paired': {
+                    const info = msg.deviceInfo || {};
+                    ctrlIsPc = info.platform === 'windows';
+                    $('ctrl-bar-phone').classList.toggle('hidden', ctrlIsPc);
+                    $('ctrl-bar-pc').classList.toggle('hidden', !ctrlIsPc);
                     $('ctrl-screen').classList.add('show');
-                    setCtrlStatus('已连接');
+                    setCtrlStatus(ctrlIsPc ? ('已连接：' + (info.model || '电脑')) : '已连接');
                     $('btn-connect').disabled = false;
                     break;
+                }
                 case 'waiting_for_device':
                     setCtrlStatus('等待设备上线...请在手机上打开被控端App', '');
                     break;
@@ -258,6 +299,26 @@
         }
 
         function backToCtrl(reason) {
+            // 释放电脑模式下可能处于按下状态的键
+            if (ctrlLeftHeld) {
+                ctrlSend({ type: 'mouse_up', x: ctrlPcCursor.x, y: ctrlPcCursor.y, button: 'left' });
+                ctrlLeftHeld = false;
+                $('btn-pc-left').classList.remove('active');
+            }
+            if (ctrlMods.ctrl) {
+                ctrlSend({ type: 'key', key: 'Control', action: 'up' });
+                ctrlMods.ctrl = false;
+                $('btn-pc-ctrl').classList.remove('active');
+            }
+            if (ctrlMods.alt) {
+                ctrlSend({ type: 'key', key: 'Alt', action: 'up' });
+                ctrlMods.alt = false;
+                $('btn-pc-alt').classList.remove('active');
+            }
+            clearTimeout(ctrlPcTouch.longTimer);
+            $('pc-keyboard-panel').classList.add('hidden');
+            $('pc-keyboard-input').value = '';
+
             if (ctrlWs) { ctrlWs.close(); ctrlWs = null; }
             $('ctrl-screen').classList.remove('show');
             setCtrlStatus(reason, 'error');
@@ -297,48 +358,150 @@
             return { x: (clientX - rect.left) * scaleX, y: (clientY - rect.top) * scaleY };
         }
 
+        function pcMoveTo(p) {
+            ctrlPcCursor = p;
+            ctrlSend({ type: 'mouse_move', x: p.x, y: p.y });
+        }
+
+        function pcKey(key) {
+            ctrlSend({ type: 'key', key: key, action: 'down' });
+            ctrlSend({ type: 'key', key: key, action: 'up' });
+        }
+
         ctrlCanvas.addEventListener('mousedown', (e) => {
             ctrlPointerDown = true;
             const p = ctrlCoords(e.clientX, e.clientY);
             ctrlPointerStart = { x: p.x, y: p.y, time: Date.now() };
             ctrlLastMove = Date.now();
+
+            if (ctrlIsPc) {
+                if (e.button === 2) {
+                    ctrlSend({ type: 'mouse_click', x: p.x, y: p.y, button: 'right' });
+                    ctrlPointerDown = false;
+                } else {
+                    pcMoveTo(p);
+                }
+            }
         });
+
         ctrlCanvas.addEventListener('mousemove', (e) => {
-            if (!ctrlPointerDown) return;
+            const p = ctrlCoords(e.clientX, e.clientY);
             const now = Date.now();
+
+            if (ctrlIsPc) {
+                if (now - ctrlLastMove < 40) return;
+                ctrlLastMove = now;
+                pcMoveTo(p);
+                return;
+            }
+
+            if (!ctrlPointerDown) return;
             if (now - ctrlLastMove < 50) return;
             ctrlLastMove = now;
-            const p = ctrlCoords(e.clientX, e.clientY);
             ctrlSend({ type: 'swipe_move', x: p.x, y: p.y });
         });
+
         ctrlCanvas.addEventListener('mouseup', (e) => {
             if (!ctrlPointerDown) return;
             ctrlPointerDown = false;
             const p = ctrlCoords(e.clientX, e.clientY);
+
+            if (ctrlIsPc) {
+                if (e.button === 0) {
+                    ctrlSend({ type: 'mouse_click', x: p.x, y: p.y, button: 'left' });
+                }
+                return;
+            }
+
             const dx = p.x - ctrlPointerStart.x, dy = p.y - ctrlPointerStart.y;
             const dist = Math.sqrt(dx * dx + dy * dy);
             if (dist < 20) ctrlSend({ type: 'tap', x: p.x, y: p.y });
             else ctrlSend({ type: 'swipe', x1: ctrlPointerStart.x, y1: ctrlPointerStart.y, x2: p.x, y2: p.y, duration: Date.now() - ctrlPointerStart.time });
         });
+
         ctrlCanvas.addEventListener('mouseleave', (e) => {
             if (!ctrlPointerDown) return;
             ctrlPointerDown = false;
+            if (ctrlIsPc) return;
             const p = ctrlCoords(e.clientX, e.clientY);
             const dx = p.x - ctrlPointerStart.x, dy = p.y - ctrlPointerStart.y;
             if (Math.sqrt(dx * dx + dy * dy) >= 20) {
                 ctrlSend({ type: 'swipe', x1: ctrlPointerStart.x, y1: ctrlPointerStart.y, x2: p.x, y2: p.y, duration: Date.now() - ctrlPointerStart.time });
             }
         });
+
+        ctrlCanvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        ctrlCanvas.addEventListener('wheel', (e) => {
+            if (!ctrlIsPc) return;
+            e.preventDefault();
+            ctrlSend({ type: 'wheel', delta: e.deltaY > 0 ? -120 : 120 });
+        }, { passive: false });
+
         ctrlCanvas.addEventListener('touchstart', (e) => {
             e.preventDefault();
+
+            if (ctrlIsPc) {
+                if (e.touches.length === 1) {
+                    const t = e.touches[0];
+                    const p = ctrlCoords(t.clientX, t.clientY);
+                    ctrlPcTouch.startX = p.x;
+                    ctrlPcTouch.startY = p.y;
+                    ctrlPcTouch.startTime = Date.now();
+                    ctrlPcTouch.moved = false;
+                    ctrlPcTouch.longPressed = false;
+                    ctrlPcTouch.wheelAcc = 0;
+                    clearTimeout(ctrlPcTouch.longTimer);
+                    ctrlPcTouch.longTimer = setTimeout(() => {
+                        if (!ctrlPcTouch.moved) {
+                            ctrlPcTouch.longPressed = true;
+                            ctrlSend({ type: 'mouse_click', x: ctrlPcTouch.startX, y: ctrlPcTouch.startY, button: 'right' });
+                            if (navigator.vibrate) navigator.vibrate(30);
+                        }
+                    }, 600);
+                } else if (e.touches.length === 2) {
+                    clearTimeout(ctrlPcTouch.longTimer);
+                    ctrlPcTouch.moved = true;
+                    ctrlPcTouch.lastY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+                }
+                return;
+            }
+
             const t = e.touches[0];
             ctrlPointerDown = true;
             const p = ctrlCoords(t.clientX, t.clientY);
             ctrlPointerStart = { x: p.x, y: p.y, time: Date.now() };
             ctrlLastMove = Date.now();
         }, { passive: false });
+
         ctrlCanvas.addEventListener('touchmove', (e) => {
             e.preventDefault();
+
+            if (ctrlIsPc) {
+                if (e.touches.length === 1 && !ctrlPcTouch.longPressed) {
+                    const t = e.touches[0];
+                    const p = ctrlCoords(t.clientX, t.clientY);
+                    if (Math.abs(p.x - ctrlPcTouch.startX) > 8 || Math.abs(p.y - ctrlPcTouch.startY) > 8) {
+                        ctrlPcTouch.moved = true;
+                        clearTimeout(ctrlPcTouch.longTimer);
+                    }
+                    const now = Date.now();
+                    if (now - ctrlLastMove >= 40) {
+                        ctrlLastMove = now;
+                        pcMoveTo(p);
+                    }
+                } else if (e.touches.length === 2) {
+                    const centerY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+                    ctrlPcTouch.wheelAcc += ctrlPcTouch.lastY - centerY;
+                    ctrlPcTouch.lastY = centerY;
+                    while (Math.abs(ctrlPcTouch.wheelAcc) >= 40) {
+                        ctrlSend({ type: 'wheel', delta: ctrlPcTouch.wheelAcc > 0 ? 120 : -120 });
+                        ctrlPcTouch.wheelAcc -= (ctrlPcTouch.wheelAcc > 0 ? 40 : -40);
+                    }
+                }
+                return;
+            }
+
             if (!ctrlPointerDown) return;
             const now = Date.now();
             if (now - ctrlLastMove < 50) return;
@@ -347,8 +510,21 @@
             const p = ctrlCoords(t.clientX, t.clientY);
             ctrlSend({ type: 'swipe_move', x: p.x, y: p.y });
         }, { passive: false });
+
         ctrlCanvas.addEventListener('touchend', (e) => {
             e.preventDefault();
+
+            if (ctrlIsPc) {
+                clearTimeout(ctrlPcTouch.longTimer);
+                if (ctrlPcTouch.longPressed) { ctrlPcTouch.longPressed = false; return; }
+                if (ctrlPcTouch.moved) return;
+                const t = e.changedTouches[0];
+                if (!t) return;
+                const p = ctrlCoords(t.clientX, t.clientY);
+                ctrlSend({ type: 'mouse_click', x: p.x, y: p.y, button: 'left' });
+                return;
+            }
+
             if (!ctrlPointerDown) return;
             ctrlPointerDown = false;
             const t = e.changedTouches[0];
@@ -359,10 +535,73 @@
             else ctrlSend({ type: 'swipe', x1: ctrlPointerStart.x, y1: ctrlPointerStart.y, x2: p.x, y2: p.y, duration: Date.now() - ctrlPointerStart.time });
         }, { passive: false });
 
+        // 手机模式按钮
         $('btn-back').addEventListener('click', () => ctrlSend({ type: 'keyevent', action: 'back' }));
         $('btn-home').addEventListener('click', () => ctrlSend({ type: 'keyevent', action: 'home' }));
         $('btn-recents').addEventListener('click', () => ctrlSend({ type: 'keyevent', action: 'recents' }));
         $('btn-disconnect').addEventListener('click', () => backToCtrl('已手动断开'));
+
+        // 电脑模式按钮
+        $('btn-pc-left').addEventListener('click', () => {
+            ctrlLeftHeld = !ctrlLeftHeld;
+            $('btn-pc-left').classList.toggle('active', ctrlLeftHeld);
+            ctrlSend({
+                type: ctrlLeftHeld ? 'mouse_down' : 'mouse_up',
+                x: ctrlPcCursor.x, y: ctrlPcCursor.y, button: 'left'
+            });
+        });
+
+        $('btn-pc-right').addEventListener('click', () => {
+            ctrlSend({ type: 'mouse_click', x: ctrlPcCursor.x, y: ctrlPcCursor.y, button: 'right' });
+        });
+
+        $('btn-pc-wheel-up').addEventListener('click', () => ctrlSend({ type: 'wheel', delta: 120 }));
+        $('btn-pc-wheel-down').addEventListener('click', () => ctrlSend({ type: 'wheel', delta: -120 }));
+        $('btn-pc-esc').addEventListener('click', () => pcKey('Escape'));
+        $('btn-pc-enter').addEventListener('click', () => pcKey('Enter'));
+
+        $('btn-pc-ctrl').addEventListener('click', () => {
+            ctrlMods.ctrl = !ctrlMods.ctrl;
+            $('btn-pc-ctrl').classList.toggle('active', ctrlMods.ctrl);
+            ctrlSend({ type: 'key', key: 'Control', action: ctrlMods.ctrl ? 'down' : 'up' });
+        });
+
+        $('btn-pc-alt').addEventListener('click', () => {
+            ctrlMods.alt = !ctrlMods.alt;
+            $('btn-pc-alt').classList.toggle('active', ctrlMods.alt);
+            ctrlSend({ type: 'key', key: 'Alt', action: ctrlMods.alt ? 'down' : 'up' });
+        });
+
+        $('btn-disconnect-pc').addEventListener('click', () => backToCtrl('已手动断开'));
+
+        $('btn-pc-keyboard').addEventListener('click', () => {
+            $('pc-keyboard-panel').classList.remove('hidden');
+            $('pc-keyboard-input').focus();
+        });
+
+        $('pc-keyboard-close').addEventListener('click', () => {
+            $('pc-keyboard-panel').classList.add('hidden');
+            $('pc-keyboard-input').value = '';
+        });
+
+        $('pc-keyboard-input').addEventListener('keydown', (e) => {
+            const special = ['Enter', 'Backspace', 'Tab', 'Escape', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
+            if (special.indexOf(e.key) >= 0) {
+                e.preventDefault();
+                pcKey(e.key);
+                return;
+            }
+            if ((ctrlMods.ctrl || ctrlMods.alt) && e.key.length === 1) {
+                e.preventDefault();
+                pcKey(e.key.toUpperCase());
+            }
+        });
+
+        $('pc-keyboard-input').addEventListener('input', (e) => {
+            const text = e.target.value;
+            if (text) ctrlSend({ type: 'text', text: text });
+            e.target.value = '';
+        });
 
         // ================= 部署 + 日志 =================
         function setStatus(msg) { $('status').textContent = msg; }
