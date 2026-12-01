@@ -269,6 +269,12 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
         }
     }
 
+    override fun onScreenLockChanged(locked: Boolean) {
+        runOnUiThread {
+            binding.lockTip.visibility = if (locked && isPaired) View.VISIBLE else View.GONE
+        }
+    }
+
     override fun onClosed(reason: String) {
         runOnUiThread {
             isPaired = false
@@ -287,6 +293,7 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
         settingsVisible = false
         dragging = false
         binding.cursorDot.visibility = View.GONE
+        binding.lockTip.visibility = View.GONE
         binding.ivScreen.setImageDrawable(null)
         currentBitmap?.recycle()
         currentBitmap = null
@@ -615,7 +622,8 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
             qualityWidth <= 1280 -> 55
             qualityWidth <= 1600 -> 62
             qualityWidth <= 1920 -> 70
-            else -> 75
+            qualityWidth <= 2560 -> 76
+            else -> 82
         }
         send(JSONObject()
             .put("type", "settings")
@@ -634,7 +642,8 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
             1280 to binding.opt1280,
             1600 to binding.opt1600,
             1920 to binding.opt1920,
-            2560 to binding.opt2560
+            2560 to binding.opt2560,
+            3840 to binding.opt3840
         )
         widthViews.forEach { (width, view) ->
             view.setOnClickListener {
@@ -668,6 +677,7 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
         binding.opt1600.isSelected = qualityWidth == 1600
         binding.opt1920.isSelected = qualityWidth == 1920
         binding.opt2560.isSelected = qualityWidth == 2560
+        binding.opt3840.isSelected = qualityWidth == 3840
 
         binding.optFps15.isSelected = qualityFps == 15
         binding.optFps20.isSelected = qualityFps == 20
@@ -767,25 +777,12 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
     }
 
     private fun setupKeyboard() {
-        binding.btnKbSend.setOnClickListener {
-            val text = binding.etKeyboard.text.toString()
-            if (text.isNotEmpty()) {
-                sendText(text)
-                binding.etKeyboard.setText("")
-            }
+        // 输入法上屏（含中文）的文字直接发到远程；拼音组合阶段不发送
+        binding.etKeyboard.onCommitText = { text -> sendText(text) }
+        binding.etKeyboard.onDeleteBackward = { count ->
+            repeat(count) { sendKey("Backspace") }
         }
-
-        binding.btnKbBackspace.setOnClickListener { sendKey("Backspace") }
-
-        // 外接物理键盘在输入框里按回车等同于点发送
-        binding.etKeyboard.setOnKeyListener { _, keyCode, event ->
-            if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_ENTER) {
-                binding.btnKbSend.performClick()
-                true
-            } else {
-                false
-            }
-        }
+        binding.etKeyboard.onSpecialKey = { key, down -> sendKeyEvent(key, down) }
     }
 
     // ==================== 系统 UI ====================

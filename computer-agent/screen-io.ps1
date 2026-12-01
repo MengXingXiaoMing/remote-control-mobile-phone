@@ -62,6 +62,10 @@ public class RemoteInput {
     // 控制期间阻止系统息屏 / 睡眠
     [DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint esFlags);
 
+    // 检测当前是否处于锁屏（安全桌面）状态
+    [DllImport("user32.dll", SetLastError = true)] public static extern IntPtr OpenInputDesktop(uint dwFlags, bool fInherit, uint dwDesiredAccess);
+    [DllImport("user32.dll", SetLastError = true)] public static extern bool CloseDesktop(IntPtr hDesktop);
+
     public const uint MOVE = 0x0001;
     public const uint LEFTDOWN = 0x0002, LEFTUP = 0x0004;
     public const uint RIGHTDOWN = 0x0008, RIGHTUP = 0x0010;
@@ -233,6 +237,10 @@ $nextFrame = [DateTime]::Now
 $frames = 0
 $pending = $stdin.ReadLineAsync()
 
+# 锁屏检测：锁屏后画面会停在最后一帧，需要让控制端知道
+$lastLockCheckMs = [Environment]::TickCount64
+$screenLocked = $false
+
 while ($true) {
     # Drain every queued command before the next capture.
     while ($null -ne $pending -and $pending.IsCompleted) {
@@ -247,6 +255,21 @@ while ($true) {
             try { Invoke-Command $line.Trim() } catch { Write-Log "command failed: $($_.Exception.Message)" }
         }
         $pending = $stdin.ReadLineAsync()
+    }
+
+    if (([Environment]::TickCount64 - $lastLockCheckMs) -ge 2000) {
+        $lastLockCheckMs = [Environment]::TickCount64
+        $isLocked = $false
+        $desk = [RemoteInput]::OpenInputDesktop(0, $false, 0x0001)
+        if ($desk -eq [IntPtr]::Zero) {
+            $isLocked = $true
+        } else {
+            [RemoteInput]::CloseDesktop($desk) | Out-Null
+        }
+        if ($isLocked -ne $screenLocked) {
+            $screenLocked = $isLocked
+            if ($isLocked) { Write-Log "SCREEN_LOCKED" } else { Write-Log "SCREEN_UNLOCKED" }
+        }
     }
 
     try {

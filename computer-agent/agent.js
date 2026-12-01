@@ -123,7 +123,11 @@ function startScreenIo() {
 
     ps.stderr.on('data', (chunk) => {
         const text = chunk.toString().trim();
-        if (text) console.log('[截屏]', text);
+        if (!text) return;
+        console.log('[截屏]', text);
+        // 锁屏状态变化要告诉控制端，否则对方只会看到画面停住不动
+        if (text.indexOf('SCREEN_LOCKED') >= 0) notifyScreenState(true);
+        if (text.indexOf('SCREEN_UNLOCKED') >= 0) notifyScreenState(false);
     });
 
     ps.on('exit', (code) => {
@@ -144,6 +148,12 @@ function sendToScreen(cmd) {
     if (ps && ps.stdin.writable) {
         ps.stdin.write(JSON.stringify(cmd) + '\n');
     }
+}
+
+/** 把电脑锁屏/解锁状态通知给控制端 */
+function notifyScreenState(locked) {
+    if (!confirmed || !ws || ws.readyState !== WebSocket.OPEN) return;
+    ws.send(JSON.stringify({ type: locked ? 'screen_locked' : 'screen_unlocked' }));
 }
 
 // ============ 连接中继服务器 ============

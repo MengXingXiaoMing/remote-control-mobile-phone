@@ -36,6 +36,8 @@ class ControllerWebSocket(private val context: Context) {
         fun onFrame(jpeg: ByteArray)
         /** 连接结束，reason 用于界面提示 */
         fun onClosed(reason: String)
+        /** 被控电脑锁屏状态变化 */
+        fun onScreenLockChanged(locked: Boolean)
     }
 
     private var webSocket: WebSocket? = null
@@ -105,6 +107,8 @@ class ControllerWebSocket(private val context: Context) {
             "busy" -> listener?.onClosed("该设备已被其他控制端占用")
             "queued" -> listener?.onStatus("服务器繁忙，当前排在第 ${msg.optInt("position", 0)} 位")
             "disconnected" -> listener?.onClosed("被控设备已断开")
+            "screen_locked" -> listener?.onScreenLockChanged(true)
+            "screen_unlocked" -> listener?.onScreenLockChanged(false)
             else -> listener?.onStatus("")
         }
     }
