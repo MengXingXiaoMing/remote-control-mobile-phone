@@ -497,6 +497,13 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
     }
 
     private fun sendMouseClick(x: Float, y: Float, button: String) {
+        // 如果左键还处于按下状态，先补一个抬起，否则点击会被系统当成拖拽
+        if (leftHeld) {
+            leftHeld = false
+            binding.btnLeft.isSelected = false
+            send(JSONObject().put("type", "mouse_up")
+                .put("x", cursorX).put("y", cursorY).put("button", "left"))
+        }
         cursorX = x
         cursorY = y
         send(JSONObject().put("type", "mouse_click").put("x", x).put("y", y).put("button", button))
@@ -609,11 +616,26 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
     }
 
     private fun setupToolButtons() {
-        binding.btnLeft.setOnClickListener {
-            leftHeld = !leftHeld
-            binding.btnLeft.isSelected = leftHeld
-            send(JSONObject().put("type", if (leftHeld) "mouse_down" else "mouse_up")
-                .put("x", cursorX).put("y", cursorY).put("button", "left"))
+        // 左键：按住期间保持按下，松手立即释放，避免卡在按下状态
+        binding.btnLeft.setOnTouchListener { view, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    leftHeld = true
+                    view.isSelected = true
+                    send(JSONObject().put("type", "mouse_down")
+                        .put("x", cursorX).put("y", cursorY).put("button", "left"))
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    leftHeld = false
+                    view.isSelected = false
+                    send(JSONObject().put("type", "mouse_up")
+                        .put("x", cursorX).put("y", cursorY).put("button", "left"))
+                    view.performClick()
+                    true
+                }
+                else -> false
+            }
         }
 
         binding.btnRight.setOnClickListener {

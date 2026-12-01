@@ -15,6 +15,21 @@ const WebSocket = require('ws');
 
 const CONFIG_FILE = path.join(__dirname, 'config.json');
 
+// 控制台输出同时写入文件，方便排查问题时查看（超过 2MB 时自动清空）
+const LOG_FILE = path.join(__dirname, 'agent.log');
+const consoleLog = console.log.bind(console);
+console.log = (...args) => {
+    consoleLog(...args);
+    try {
+        if (fs.existsSync(LOG_FILE) && fs.statSync(LOG_FILE).size > 2 * 1024 * 1024) {
+            fs.writeFileSync(LOG_FILE, '');
+        }
+        fs.appendFileSync(LOG_FILE, `[${new Date().toLocaleString()}] ${args.join(' ')}\n`);
+    } catch (e) {
+        // 写日志失败不影响主流程
+    }
+};
+
 const defaults = {
     server: '',
     code: '',
