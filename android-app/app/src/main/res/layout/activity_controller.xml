@@ -13,6 +13,16 @@
         android:scaleType="fitCenter"
         android:visibility="gone" />
 
+    <!-- 虚拟鼠标指针：截屏抓不到系统光标，这里自己画一个 -->
+    <ImageView
+        android:id="@+id/cursor_dot"
+        android:layout_width="22dp"
+        android:layout_height="22dp"
+        android:contentDescription="鼠标位置"
+        android:elevation="8dp"
+        android:src="@drawable/ic_cursor"
+        android:visibility="gone" />
+
     <!-- 连接面板 -->
     <LinearLayout
         android:id="@+id/connect_panel"

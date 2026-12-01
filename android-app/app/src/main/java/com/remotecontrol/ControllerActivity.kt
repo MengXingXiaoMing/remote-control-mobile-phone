@@ -217,6 +217,12 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
             binding.tvFps.post(fpsRunnable)
             // 把用户选好的画质下发给被控端
             sendQualitySettings()
+            // 电脑模式先把光标摆在画面中心，让用户知道指针在哪
+            if (isPcMode) {
+                binding.ivScreen.post {
+                    updateCursorDot(binding.ivScreen.width / 2f, binding.ivScreen.height / 2f)
+                }
+            }
         }
     }
 
@@ -275,6 +281,7 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
         binding.toolBar.visibility = View.GONE
         binding.keyboardPanel.visibility = View.GONE
         binding.settingsPanel.visibility = View.GONE
+        binding.cursorDot.visibility = View.GONE
         binding.ivScreen.setImageDrawable(null)
         currentBitmap?.recycle()
         currentBitmap = null
@@ -299,6 +306,15 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
 
         if (x < left || x > left + drawW || y < top || y > top + drawH) return null
         return Pair((x - left) / scale, (y - top) / scale)
+    }
+
+    /** 在画面上标出鼠标位置：系统截屏抓不到真实光标，只能自己画一个 */
+    private fun updateCursorDot(viewX: Float, viewY: Float) {
+        val dot = binding.cursorDot
+        val density = resources.displayMetrics.density
+        dot.visibility = View.VISIBLE
+        dot.x = viewX - 2 * density
+        dot.y = viewY - 1 * density
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -329,6 +345,7 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
                 longPressed = false
                 wheelAcc = 0f
                 binding.ivScreen.postDelayed(longPressRunnable, LONG_PRESS_MS)
+                updateCursorDot(event.x, event.y)
                 sendMouseMove(p.first, p.second)
             }
 
@@ -355,6 +372,7 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
 
                 if (longPressed) return
                 val p = toFrameCoords(event.x, event.y) ?: return
+                updateCursorDot(event.x, event.y)
                 val slop = TAP_SLOP_DP * resources.displayMetrics.density
                 if (abs(p.first - downX) > slop || abs(p.second - downY) > slop) {
                     moved = true
@@ -427,6 +445,7 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
         when (event.actionMasked) {
             MotionEvent.ACTION_HOVER_MOVE -> {
                 val p = toFrameCoords(event.x, event.y) ?: return true
+                updateCursorDot(event.x, event.y)
                 val now = System.currentTimeMillis()
                 if (now - lastMoveSent >= 30) {
                     lastMoveSent = now
