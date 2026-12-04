@@ -588,6 +588,64 @@ el('keyboard-input').addEventListener('input', (e) => {
     e.target.value = '';
 });
 
+// ===== 全局键盘：不用先点开键盘面板，直接打字就进电脑 =====
+function isTypingInForm() {
+    const a = document.activeElement;
+    return !!a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable);
+}
+
+function isControlling() {
+    return isPcMode && !!ws && ws.readyState === WebSocket.OPEN &&
+        el('control-screen').classList.contains('active');
+}
+
+// 浏览器自己占用的快捷键不拦截，否则 F5 刷新、Ctrl+R 这些会用不了
+const BROWSER_KEYS = ['F5', 'F11', 'F12'];
+const BROWSER_CTRL = ['r', 't', 'w', 'n', 'l', 'i', 'j', 'd', 'f', 'p', 's', 'o', 'h'];
+
+const DIRECT_KEYS = {
+    Enter: 'Enter', Backspace: 'Backspace', Tab: 'Tab', Escape: 'Escape',
+    ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight', ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown',
+    Delete: 'Delete', Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown'
+};
+
+document.addEventListener('keydown', (e) => {
+    if (!isControlling() || e.isComposing || isTypingInForm()) return;
+    if (BROWSER_KEYS.indexOf(e.key) >= 0) return;
+    if ((e.ctrlKey || e.metaKey) && BROWSER_CTRL.indexOf(e.key.toLowerCase()) >= 0) return;
+
+    // 组合键：按住 Ctrl/Alt 再打字母，组成 Ctrl+C 这类快捷键
+    if (e.ctrlKey || e.altKey) {
+        if (e.key.length === 1) {
+            e.preventDefault();
+            const mod = e.ctrlKey ? 'Control' : 'Alt';
+            const vk = e.key.toUpperCase().charCodeAt(0);
+            sendCommand({ type: 'key', key: mod, action: 'down' });
+            sendCommand({ type: 'key', vk, action: 'down' });
+            sendCommand({ type: 'key', vk, action: 'up' });
+            sendCommand({ type: 'key', key: mod, action: 'up' });
+        }
+        return;
+    }
+
+    if (DIRECT_KEYS[e.key]) {
+        e.preventDefault();
+        tapKey(DIRECT_KEYS[e.key]);
+        return;
+    }
+
+    // 普通字符直接作为文本发过去，中文输入法上屏的整段文字走 compositionend
+    if (e.key.length === 1) {
+        e.preventDefault();
+        sendCommand({ type: 'type', text: e.key });
+    }
+});
+
+document.addEventListener('compositionend', (e) => {
+    if (!isControlling() || isTypingInForm()) return;
+    if (e.data) sendCommand({ type: 'type', text: e.data });
+});
+
 el('btn-disconnect').addEventListener('click', () => {
     backToConnect('已手动断开');
 });

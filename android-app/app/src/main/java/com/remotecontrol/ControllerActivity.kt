@@ -567,16 +567,54 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
 
         // 普通可打印字符
         if (!event.isCtrlPressed && !event.isAltPressed && !event.isMetaPressed) {
-            val ch = event.unicodeChar
-            if (ch != 0) {
+            val text = keyToText(event)
+            if (text != null) {
                 if (event.action == KeyEvent.ACTION_DOWN) {
-                    sendText(String(Character.toChars(ch)))
+                    sendText(text)
                 }
                 return true
             }
         }
 
         return super.dispatchKeyEvent(event)
+    }
+
+    /**
+     * 取出按键对应的文字：先让系统给（能正确处理 Shift、符号和输入法），
+     * 有些外接键盘没有字符映射表，getUnicodeChar 会返回 0，这时按物理键位兜底。
+     */
+    private fun keyToText(event: KeyEvent): String? {
+        val chars = event.characters
+        if (!chars.isNullOrEmpty()) return chars
+        val code = event.unicodeChar
+        if (code != 0) return String(Character.toChars(code))
+        return fallbackChar(event.keyCode, event.isShiftPressed)
+    }
+
+    private fun fallbackChar(keyCode: Int, shift: Boolean): String? {
+        if (keyCode in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z) {
+            val c = 'a'.code + (keyCode - KeyEvent.KEYCODE_A)
+            return String(Character.toChars(if (shift) c - 32 else c))
+        }
+        if (keyCode in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9) {
+            val digit = keyCode - KeyEvent.KEYCODE_0
+            return if (shift) ")!@#$%^&*(".substring(digit, digit + 1) else digit.toString()
+        }
+        return when (keyCode) {
+            KeyEvent.KEYCODE_SPACE -> " "
+            KeyEvent.KEYCODE_PERIOD -> if (shift) ">" else "."
+            KeyEvent.KEYCODE_COMMA -> if (shift) "<" else ","
+            KeyEvent.KEYCODE_SLASH -> if (shift) "?" else "/"
+            KeyEvent.KEYCODE_SEMICOLON -> if (shift) ":" else ";"
+            KeyEvent.KEYCODE_APOSTROPHE -> if (shift) "\"" else "'"
+            KeyEvent.KEYCODE_LEFT_BRACKET -> if (shift) "{" else "["
+            KeyEvent.KEYCODE_RIGHT_BRACKET -> if (shift) "}" else "]"
+            KeyEvent.KEYCODE_BACKSLASH -> if (shift) "|" else "\\"
+            KeyEvent.KEYCODE_GRAVE -> if (shift) "~" else "`"
+            KeyEvent.KEYCODE_MINUS -> if (shift) "_" else "-"
+            KeyEvent.KEYCODE_EQUALS -> if (shift) "+" else "="
+            else -> null
+        }
     }
 
     private fun sendKeyEvent(key: String, down: Boolean) {
