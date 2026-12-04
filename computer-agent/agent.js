@@ -318,9 +318,16 @@ function forwardToScreen(msg) {
             if (msg.text) sendToScreen({ c: 'text', t: String(msg.text) });
             break;
         case 'settings':
-            // 控制端下发的画质设置（分辨率/质量/帧率）
+            // 控制端下发的画质设置（分辨率/质量/帧率），作为自适应上限
             console.log(`[画质] 控制端设置为 ${msg.maxWidth}px q=${msg.quality} fps=${msg.fps}`);
-            sendToScreen({ c: 'cfg', maxWidth: msg.maxWidth, quality: msg.quality, fps: msg.fps });
+            if (typeof msg.maxWidth === 'number' && msg.maxWidth > 0) config.maxWidth = msg.maxWidth;
+            if (typeof msg.quality === 'number' && msg.quality > 0) config.quality = msg.quality;
+            if (typeof msg.fps === 'number' && msg.fps > 0) config.fps = msg.fps;
+            curWidth = config.maxWidth;
+            curQuality = config.quality;
+            goodStreak = 0;
+            dropStreak = 0;
+            sendToScreen({ c: 'cfg', maxWidth: config.maxWidth, quality: config.quality, fps: config.fps });
             break;
 
         // 手机版控制页面发来的指令，映射成鼠标操作
@@ -374,13 +381,77 @@ function handleKeyEvent(action) {
 // ============ 画面推送 ============
 
 // 网络拥塞时直接丢帧，避免延迟越积越大
-const MAX_BUFFERED = 512 * 1024;
+const MAX_BUFFERED = 128 * 1024;
+
+// 控制端选择的画质就是上限，实际发送会根据网络自动降档，恢复后再回到上限
+let curWidth = config.maxWidth;
+let curQuality = config.quality;
+const MIN_WIDTH = 1024;
+const MIN_QUALITY = 40;
+
+let dropStreak = 0;
+let goodStreak = 0;
 
 function sendFrame(jpeg) {
     if (!confirmed || !ws || ws.readyState !== WebSocket.OPEN) return;
-    if (ws.bufferedAmount > MAX_BUFFERED) return;
+    if (ws.bufferedAmount > MAX_BUFFERED) {
+        // 发不出去就别再往里塞，否则延迟会一直累积
+        dropStreak++;
+        if (dropStreak === 1) console.log(`[画质] 上行拥塞，积压 ${(ws.bufferedAmount / 1024).toFixed(0)}KB，开始丢帧`);
+        return;
+    }
+    dropStreak = 0;
     ws.send(jpeg);
 }
+
+/** 按当前带宽自适应调整分辨率/画质，dir=-1 降档，dir=+1 升档 */
+function adjustQuality(dir) {
+    let w = curWidth;
+    let q = curQuality;
+
+    if (dir < 0) {
+        if (q > MIN_QUALITY) {
+            q = Math.max(MIN_QUALITY, q - 10);
+        } else if (w > MIN_WIDTH) {
+            w = Math.max(MIN_WIDTH, Math.round(w * 0.8));
+        } else {
+            return;
+        }
+    } else {
+        // 先恢复分辨率，再恢复画质
+        if (w < config.maxWidth) {
+            w = Math.min(config.maxWidth, Math.round(w * 1.25));
+            q = config.quality;
+        } else if (q < config.quality) {
+            q = Math.min(config.quality, q + 10);
+        } else {
+            return;
+        }
+    }
+
+    if (w === curWidth && q === curQuality) return;
+    curWidth = w;
+    curQuality = q;
+    console.log(`[画质] 自动${dir < 0 ? '降档' : '升档'}：${w}px q=${q}`);
+    sendToScreen({ c: 'cfg', maxWidth: w, quality: q, fps: config.fps });
+}
+
+// 每秒检查一次积压情况：积压说明带宽不够，长期空闲就慢慢升回去
+setInterval(() => {
+    if (!confirmed || !ws || ws.readyState !== WebSocket.OPEN) return;
+    const backlog = ws.bufferedAmount;
+    if (backlog > MAX_BUFFERED / 2 || dropStreak > 3) {
+        goodStreak = 0;
+        adjustQuality(-1);
+    } else if (backlog < 16 * 1024) {
+        goodStreak++;
+        if (goodStreak >= 4) {
+            goodStreak = 0;
+            adjustQuality(1);
+        }
+    }
+    dropStreak = 0;
+}, 1000);
 
 // ============ 启动 ============
 

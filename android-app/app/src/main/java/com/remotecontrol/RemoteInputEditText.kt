@@ -52,27 +52,42 @@ class RemoteInputEditText @JvmOverloads constructor(
             }
 
             override fun sendKeyEvent(event: KeyEvent?): Boolean {
-                if (event != null && event.action == KeyEvent.ACTION_DOWN) {
-                    when (event.keyCode) {
-                        KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
-                            onSpecialKey?.invoke("Enter", true)
-                            onSpecialKey?.invoke("Enter", false)
-                            return true
+                if (event != null) {
+                    if (event.action == KeyEvent.ACTION_DOWN) {
+                        when (event.keyCode) {
+                            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                                onSpecialKey?.invoke("Enter", true)
+                                onSpecialKey?.invoke("Enter", false)
+                                return true
+                            }
+                            KeyEvent.KEYCODE_DEL -> {
+                                onDeleteBackward?.invoke(1)
+                                return true
+                            }
+                            KeyEvent.KEYCODE_ESCAPE -> {
+                                onSpecialKey?.invoke("Escape", true)
+                                onSpecialKey?.invoke("Escape", false)
+                                return true
+                            }
+                            KeyEvent.KEYCODE_TAB -> {
+                                onSpecialKey?.invoke("Tab", true)
+                                onSpecialKey?.invoke("Tab", false)
+                                return true
+                            }
+                            else -> {
+                                // 外接物理键盘走的是 sendKeyEvent 而不是 commitText，
+                                // 这里要把普通字符也转发出去，否则打字没反应
+                                val ch = event.unicodeChar
+                                if (ch != 0) {
+                                    onCommitText?.invoke(String(Character.toChars(ch)))
+                                    return true
+                                }
+                            }
                         }
-                        KeyEvent.KEYCODE_DEL -> {
-                            onDeleteBackward?.invoke(1)
-                            return true
-                        }
-                        KeyEvent.KEYCODE_ESCAPE -> {
-                            onSpecialKey?.invoke("Escape", true)
-                            onSpecialKey?.invoke("Escape", false)
-                            return true
-                        }
-                        KeyEvent.KEYCODE_TAB -> {
-                            onSpecialKey?.invoke("Tab", true)
-                            onSpecialKey?.invoke("Tab", false)
-                            return true
-                        }
+                    } else if (event.action == KeyEvent.ACTION_UP) {
+                        // 已在按下时发送过，抬起直接吞掉，避免重复
+                        val upChar = event.unicodeChar
+                        if (upChar != 0) return true
                     }
                 }
                 return super.sendKeyEvent(event)

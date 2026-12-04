@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.util.Log
+import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -543,8 +544,9 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (!isPaired) return super.dispatchKeyEvent(event)
-        // 输入框聚焦时保持正常输入行为
-        if (binding.etKeyboard.hasFocus()) return super.dispatchKeyEvent(event)
+        // 软键盘在输入框聚焦时交给输入法；外接物理键盘始终转发到远程
+        val isPhysical = event.deviceId != KeyCharacterMap.VIRTUAL_KEYBOARD
+        if (!isPhysical && binding.etKeyboard.hasFocus()) return super.dispatchKeyEvent(event)
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount > 0) return true
 
         val mapped = PHYSICAL_KEY_MAP[event.keyCode]

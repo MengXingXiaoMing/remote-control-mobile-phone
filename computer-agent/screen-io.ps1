@@ -232,6 +232,13 @@ function Invoke-Command([string]$line) {
 $frameInterval = 1000.0 / [Math]::Max(1, $Fps)
 $nextFrame = [DateTime]::Now
 $frames = 0
+$skipped = 0
+$lastFrameHash = ''
+$lastSendTicks = 0
+
+# 画面没变化时不再重复发送，省下带宽给真正变化的帧（至少每 1 秒补一帧保底）
+$KEEPALIVE_SEC = 1.0
+$md5 = [System.Security.Cryptography.MD5]::Create()
 $pending = $stdin.ReadLineAsync()
 
 while ($true) {
@@ -262,11 +269,21 @@ while ($true) {
         $bytes = $ms.ToArray()
         $ms.Dispose()
 
-        $b64 = [Convert]::ToBase64String($bytes)
-        $buf = [System.Text.Encoding]::ASCII.GetBytes("F$b64`n")
-        $stdout.Write($buf, 0, $buf.Length)
-        $stdout.Flush()
-        $frames++
+        # 用 JPEG 内容哈希判断画面是否变化，内容不变就不发
+        $hash = [Convert]::ToBase64String($md5.ComputeHash($bytes))
+        $nowTicks = [DateTime]::Now.Ticks
+        $idleSec = ($nowTicks - $lastSendTicks) / 10000000.0
+        if ($hash -eq $lastFrameHash -and $idleSec -lt $KEEPALIVE_SEC) {
+            $skipped++
+        } else {
+            $lastFrameHash = $hash
+            $lastSendTicks = $nowTicks
+            $b64 = [Convert]::ToBase64String($bytes)
+            $buf = [System.Text.Encoding]::ASCII.GetBytes("F$b64`n")
+            $stdout.Write($buf, 0, $buf.Length)
+            $stdout.Flush()
+            $frames++
+        }
     } catch {
         Write-Log "capture failed: $($_.Exception.Message)"
     }
