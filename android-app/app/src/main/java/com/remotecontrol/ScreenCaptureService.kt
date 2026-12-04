@@ -130,7 +130,14 @@ class ScreenCaptureService : Service() {
             put("model", "${Build.MANUFACTURER} ${Build.MODEL}")
             put("androidVersion", Build.VERSION.RELEASE)
         }
-        WebSocketManager.connect(serverUrl, code, deviceInfo, this)
+        val prefs = getSharedPreferences("remote_control", MODE_PRIVATE)
+        val deviceId = prefs.getString("device_id", null) ?: run {
+            val id = "android-" + java.util.UUID.randomUUID().toString()
+            prefs.edit().putString("device_id", id).apply()
+            id
+        }
+        val autoAccept = prefs.getBoolean("auto_accept", true)
+        WebSocketManager.connect(serverUrl, code, deviceInfo, this, deviceId, autoAccept)
 
         // 设置画面捕获
         setupImageReader()

@@ -26,10 +26,34 @@ object ServiceManager {
     var onConnectionRequest: (() -> Unit)? = null
     var onPaired: (() -> Unit)? = null
     var onCodeAssigned: ((String) -> Unit)? = null
+    /** 控制端申请永久链接，参数是控制端名称 */
+    var onLinkRequest: ((String) -> Unit)? = null
+    /** 永久链接结果：true=建立成功 */
+    var onLinkResult: ((Boolean, String) -> Unit)? = null
 
     fun onControllerRequest() {
         onConnectionRequest?.invoke()
         updateStatus("有人请求远程控制，请确认...")
+    }
+
+    fun onLinkRequest(controllerName: String) {
+        // 申请期间不能接受任何操作，界面会弹出确认框
+        updateStatus("控制端申请建立永久链接，请确认...")
+        onLinkRequest?.invoke(controllerName)
+    }
+
+    fun onLinkCreated(controllerName: String) {
+        onLinkResult?.invoke(true, "已与「$controllerName」建立永久链接")
+        updateStatus("永久链接已建立，对方下次可直接连接")
+    }
+
+    fun onLinkFailed(message: String) {
+        onLinkResult?.invoke(false, message)
+        updateStatus(message)
+    }
+
+    fun onLinkRevoked() {
+        updateStatus("永久链接已解除")
     }
 
     fun onCodeAssigned(code: String) {

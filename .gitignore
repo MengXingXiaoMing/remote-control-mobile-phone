@@ -2,6 +2,8 @@
 config.txt
 computer-agent/config.json
 computer-agent/agent.log
+computer-agent/device.json
+relay-server/bindings.json
 relay-server/certs/server.key
 relay-server/certs/server.crt
 android-app/app/src/main/res/raw/server_cert.crt

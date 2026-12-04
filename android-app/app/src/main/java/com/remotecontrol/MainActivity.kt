@@ -109,6 +109,12 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
 
+        binding.switchAutoAccept.isChecked = prefs.getBoolean("auto_accept", true)
+        binding.switchAutoAccept.setOnCheckedChangeListener { _, checked ->
+            prefs.edit().putBoolean("auto_accept", checked).apply()
+            WebSocketManager.setAutoAccept(checked)
+        }
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(
                     this, Manifest.permission.POST_NOTIFICATIONS
@@ -140,6 +146,14 @@ class MainActivity : AppCompatActivity() {
                 binding.tvPairingCode.text = code
             }
         }
+        ServiceManager.onLinkRequest = { controllerName ->
+            runOnUiThread { showLinkRequestDialog(controllerName) }
+        }
+        ServiceManager.onLinkResult = { success, message ->
+            runOnUiThread {
+                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     override fun onPause() {
@@ -149,6 +163,8 @@ class MainActivity : AppCompatActivity() {
             ServiceManager.onConnectionRequest = null
             ServiceManager.onPaired = null
             ServiceManager.onCodeAssigned = null
+            ServiceManager.onLinkRequest = null
+            ServiceManager.onLinkResult = null
         }
     }
 
@@ -191,6 +207,42 @@ class MainActivity : AppCompatActivity() {
 
         dialogBinding.btnReject.setOnClickListener {
             WebSocketManager.rejectConnection()
+            dialog.dismiss()
+        }
+
+        confirmDialog = dialog
+        dialog.show()
+    }
+
+    /**
+     * 永久链接申请：控制端想长期绑定这台设备。
+     * 处理期间双方都停止操作，等这里点「同意」才继续。
+     */
+    private fun showLinkRequestDialog(controllerName: String) {
+        confirmDialog?.dismiss()
+        countDownTimer?.cancel()
+
+        val dialogBinding = DialogConfirmBinding.inflate(LayoutInflater.from(this))
+        dialogBinding.tvTitle.text = "永久链接申请"
+        dialogBinding.tvWarning.text =
+            "「$controllerName」想与本机建立永久链接\n" +
+            "同意后，对方以后可以直接连入本机，不再需要配对码"
+        dialogBinding.btnAllow.text = "同意"
+        dialogBinding.btnAllow.isEnabled = true
+        dialogBinding.btnAllow.alpha = 1.0f
+
+        val dialog = AlertDialog.Builder(this, R.style.ConfirmDialogTheme)
+            .setView(dialogBinding.root)
+            .setCancelable(false)
+            .create()
+
+        dialogBinding.btnAllow.setOnClickListener {
+            WebSocketManager.answerLink(true)
+            dialog.dismiss()
+        }
+
+        dialogBinding.btnReject.setOnClickListener {
+            WebSocketManager.answerLink(false)
             dialog.dismiss()
         }
 

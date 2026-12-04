@@ -38,6 +38,14 @@ class ControllerWebSocket(private val context: Context) {
         fun onClosed(reason: String)
         /** 被控电脑锁屏状态变化 */
         fun onScreenLockChanged(locked: Boolean)
+        /** 永久链接申请已送达，等待对方确认 */
+        fun onLinkWaiting()
+        /** 永久链接建立成功 */
+        fun onLinkCreated(deviceId: String, token: String, deviceName: String)
+        /** 永久链接申请失败/被拒/超时 */
+        fun onLinkFailed(message: String)
+        /** 永久链接被解除 */
+        fun onLinkRevoked()
     }
 
     private var webSocket: WebSocket? = null
@@ -48,7 +56,35 @@ class ControllerWebSocket(private val context: Context) {
 
     var listener: Listener? = null
 
-    fun connect(serverUrl: String, code: String) {
+    fun connect(serverUrl: String, code: String, controllerId: String, controllerName: String) {
+        open(serverUrl, JSONObject().apply {
+            put("type", "register")
+            put("role", "controller")
+            put("code", code)
+            put("controllerId", controllerId)
+            put("controllerName", controllerName)
+        })
+    }
+
+    /** 用永久链接的 token 直连，不用配对码 */
+    fun connectLink(
+        serverUrl: String,
+        token: String,
+        deviceId: String,
+        controllerId: String,
+        controllerName: String
+    ) {
+        open(serverUrl, JSONObject().apply {
+            put("type", "register")
+            put("role", "controller")
+            put("linkToken", token)
+            put("deviceId", deviceId)
+            put("controllerId", controllerId)
+            put("controllerName", controllerName)
+        })
+    }
+
+    private fun open(serverUrl: String, register: JSONObject) {
         disconnect()
 
         client = buildClient()
@@ -58,11 +94,7 @@ class ControllerWebSocket(private val context: Context) {
             override fun onOpen(ws: WebSocket, response: Response) {
                 Log.i(TAG, "已连接服务器")
                 connected = true
-                ws.send(JSONObject().apply {
-                    put("type", "register")
-                    put("role", "controller")
-                    put("code", code)
-                }.toString())
+                ws.send(register.toString())
             }
 
             override fun onMessage(ws: WebSocket, bytes: ByteString) {
@@ -109,6 +141,15 @@ class ControllerWebSocket(private val context: Context) {
             "disconnected" -> listener?.onClosed("被控设备已断开")
             "screen_locked" -> listener?.onScreenLockChanged(true)
             "screen_unlocked" -> listener?.onScreenLockChanged(false)
+            "link_waiting" -> listener?.onLinkWaiting()
+            "link_created" -> listener?.onLinkCreated(
+                msg.optString("deviceId", ""),
+                msg.optString("token", ""),
+                msg.optString("deviceName", "")
+            )
+            "link_rejected", "link_timeout", "link_failed", "link_invalid" ->
+                listener?.onLinkFailed(msg.optString("message", "永久链接申请未完成"))
+            "link_revoked" -> listener?.onLinkRevoked()
             else -> listener?.onStatus("")
         }
     }

@@ -79,6 +79,33 @@
             android:textColor="#484F58"
             android:textSize="12sp" />
 
+        <!-- 我的设备：永久链接过的设备，点一下直接连，不用再输配对码 -->
+        <TextView
+            android:id="@+id/tv_my_devices"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:gravity="center"
+            android:text="我的设备"
+            android:textColor="#8B949E"
+            android:textSize="13sp"
+            android:visibility="gone" />
+
+        <HorizontalScrollView
+            android:id="@+id/my_devices_scroll"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:scrollbars="none"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:id="@+id/my_devices"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal" />
+        </HorizontalScrollView>
+
         <EditText
             android:id="@+id/et_code"
             android:layout_width="match_parent"
@@ -127,6 +154,54 @@
             android:textColor="#58A6FF"
             android:textSize="14sp" />
 
+    </LinearLayout>
+
+    <!-- 永久链接申请等待层：申请期间双方暂停操作，画面压暗 -->
+    <LinearLayout
+        android:id="@+id/link_pending_panel"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#B3000000"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_settings_panel"
+            android:elevation="16dp"
+            android:gravity="center_horizontal"
+            android:minWidth="240dp"
+            android:orientation="vertical"
+            android:padding="26dp">
+
+            <ProgressBar
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:indeterminateTint="#58A6FF" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="正在申请永久链接"
+                android:textColor="#F0F6FC"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center"
+                android:lineSpacingExtra="3dp"
+                android:text="等待对方同意，期间双方暂停操作\n超过 60 秒未处理会自动取消"
+                android:textColor="#8B949E"
+                android:textSize="12sp" />
+        </LinearLayout>
     </LinearLayout>
 
     <!-- 悬浮球：平时只露出这一个按钮，界面保持干净 -->
@@ -389,6 +464,21 @@
                 </LinearLayout>
 
                 <!-- 通用 -->
+                <LinearLayout
+                    android:id="@+id/btn_link"
+                    style="@style/ToolIconButton">
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:contentDescription="永久链接"
+                        android:src="@drawable/ic_link" />
+
+                    <TextView
+                        style="@style/ToolIconText"
+                        android:text="永久链接" />
+                </LinearLayout>
+
                 <LinearLayout
                     android:id="@+id/btn_settings"
                     style="@style/ToolIconButton">

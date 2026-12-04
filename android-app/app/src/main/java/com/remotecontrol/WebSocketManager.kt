@@ -31,16 +31,27 @@ object WebSocketManager {
     private var pairingCode = ""
     private var deviceInfo: JSONObject? = null
     private var appContext: Context? = null
+    private var deviceId = ""
+    private var autoAccept = true
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    fun connect(url: String, code: String, deviceInfo: JSONObject, context: Context) {
+    fun connect(
+        url: String,
+        code: String,
+        deviceInfo: JSONObject,
+        context: Context,
+        deviceId: String,
+        autoAccept: Boolean
+    ) {
         disconnect()
 
         this.serverUrl = url
         this.pairingCode = code
         this.deviceInfo = deviceInfo
         this.appContext = context.applicationContext
+        this.deviceId = deviceId
+        this.autoAccept = autoAccept
         this.shouldReconnect = true
 
         doConnect()
@@ -68,6 +79,8 @@ object WebSocketManager {
                     put("type", "register")
                     put("role", "device")
                     put("code", pairingCode)
+                    put("deviceId", deviceId)
+                    put("autoAccept", autoAccept)
                     deviceInfo?.let { put("deviceInfo", it) }
                 }
                 ws.send(register.toString())
@@ -90,6 +103,20 @@ object WebSocketManager {
                         }
                         "controller_request" -> ServiceManager.onControllerRequest()
                         "paired" -> ServiceManager.onPairedEvent()
+                        "link_request" -> ServiceManager.onLinkRequest(
+                            msg.optString("controllerName", "控制端")
+                        )
+                        "link_created" -> ServiceManager.onLinkCreated(
+                            msg.optString("controllerName", "控制端")
+                        )
+                        "link_timeout" -> ServiceManager.onLinkFailed("永久链接申请已超时")
+                        "link_rejected" -> ServiceManager.onLinkFailed(
+                            msg.optString("message", "对方未同意建立永久链接")
+                        )
+                        "link_revoked" -> ServiceManager.onLinkRevoked()
+                        "link_invalid" -> ServiceManager.updateStatus(
+                            msg.optString("message", "永久链接已失效")
+                        )
                         "queued" -> {
                             val position = msg.optInt("position", 0)
                             ServiceManager.onQueuedEvent(position)
@@ -196,6 +223,24 @@ object WebSocketManager {
     fun rejectConnection() {
         sendText(JSONObject().apply {
             put("type", "reject_connection")
+        }.toString())
+    }
+
+    /** 回复永久链接申请 */
+    fun answerLink(accept: Boolean) {
+        sendText(JSONObject().apply {
+            put("type", "link_answer")
+            put("accept", accept)
+            put("autoAccept", autoAccept)
+        }.toString())
+    }
+
+    /** 修改本机「信任设备免确认」设置，并同步给服务器 */
+    fun setAutoAccept(value: Boolean) {
+        autoAccept = value
+        sendText(JSONObject().apply {
+            put("type", "set_auto_accept")
+            put("autoAccept", value)
         }.toString())
     }
 

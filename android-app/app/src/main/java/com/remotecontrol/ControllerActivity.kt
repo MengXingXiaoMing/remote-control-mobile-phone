@@ -3,21 +3,30 @@ package com.remotecontrol
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
+import android.view.Gravity
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
+import android.widget.LinearLayout
 import android.widget.SeekBar
+import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.remotecontrol.databinding.ActivityControllerBinding
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -37,6 +46,8 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
         private const val TAP_SLOP_DP = 12f
         private const val PREF_WIDTH = "pc_quality_width"
         private const val PREF_FPS = "pc_quality_fps"
+        private const val PREF_CONTROLLER_ID = "controller_id"
+        private const val PREF_LINKS = "link_devices"
 
         /** 外接键盘的按键映射，与电脑端 agent.js 的 VK_MAP 保持一致 */
         private val PHYSICAL_KEY_MAP = mapOf(
@@ -96,6 +107,18 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
     private var toolBarVisible = true
     private var settingsVisible = false
 
+    // 永久链接
+    private var linkPending = false
+    private var controllerId = ""
+    private val links = mutableListOf<LinkDevice>()
+
+    private data class LinkDevice(
+        val deviceId: String,
+        val deviceName: String,
+        val token: String,
+        val serverUrl: String
+    )
+
     // 画质设置
     private var qualityWidth = 1920
     private var qualityFps = 20
@@ -154,9 +177,14 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
 
         socket.listener = this
 
+        controllerId = ensureControllerId()
+        loadLinks()
+        renderMyDevices()
+
         binding.btnConnect.setOnClickListener { startConnect() }
         binding.btnCancel.setOnClickListener { finish() }
         binding.btnDisconnect.setOnClickListener { finish() }
+        binding.btnLink.setOnClickListener { requestPermanentLink() }
         binding.fab.setOnClickListener {
             toolBarVisible = true
             refreshUi()
@@ -193,7 +221,7 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
 
         binding.btnConnect.isEnabled = false
         binding.tvConnectStatus.text = "正在连接服务器……"
-        socket.connect(serverUrl, code)
+        socket.connect(serverUrl, code, controllerId, controllerName())
     }
 
     override fun onRegistered() {
@@ -282,6 +310,8 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
             isPaired = false
             binding.tvConnectStatus.text = reason
             binding.btnConnect.isEnabled = true
+            linkPending = false
+            binding.linkPendingPanel.visibility = View.GONE
             resetToConnectPanel()
             toast(reason)
         }
@@ -624,7 +654,11 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
 
     // ==================== 指令发送 ====================
 
-    private fun send(cmd: JSONObject) = socket.send(cmd)
+    /** 永久链接申请期间暂停发送操作指令，等对方确认 */
+    private fun send(cmd: JSONObject) {
+        if (linkPending) return
+        socket.send(cmd)
+    }
 
     private fun sendMouseMove(x: Float, y: Float) {
         cursorX = x
@@ -826,6 +860,174 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
         }
         binding.etKeyboard.onSpecialKey = { key, down -> sendKeyEvent(key, down) }
     }
+
+    // ==================== 永久链接 ====================
+
+    private fun controllerName(): String = "${Build.MANUFACTURER} ${Build.MODEL}"
+
+    private fun ensureControllerId(): String {
+        val saved = prefs.getString(PREF_CONTROLLER_ID, null)
+        if (!saved.isNullOrEmpty()) return saved
+        val id = "android-c-" + java.util.UUID.randomUUID().toString()
+        prefs.edit().putString(PREF_CONTROLLER_ID, id).apply()
+        return id
+    }
+
+    /** 把当前连着的设备加成永久链接 */
+    private fun requestPermanentLink() {
+        if (!isPaired) {
+            toast("先连接上设备，再建立永久链接")
+            return
+        }
+        if (linkPending) return
+
+        socket.send(JSONObject()
+            .put("type", "link_request")
+            .put("controllerName", controllerName()))
+        linkPending = true
+        toolBarVisible = false
+        settingsVisible = false
+        binding.linkPendingPanel.visibility = View.VISIBLE
+        refreshUi()
+    }
+
+    private fun startLinkConnect(link: LinkDevice) {
+        if (serverUrl.isBlank()) {
+            toast("服务器地址为空，请返回首页填写")
+            return
+        }
+        binding.tvConnectStatus.text = "正在通过永久链接连接「${link.deviceName}」……"
+        binding.btnConnect.isEnabled = false
+        socket.connectLink(serverUrl, link.token, link.deviceId, controllerId, controllerName())
+    }
+
+    override fun onLinkWaiting() {
+        runOnUiThread {
+            linkPending = true
+            binding.linkPendingPanel.visibility = View.VISIBLE
+        }
+    }
+
+    override fun onLinkCreated(deviceId: String, token: String, deviceName: String) {
+        runOnUiThread {
+            linkPending = false
+            binding.linkPendingPanel.visibility = View.GONE
+            if (deviceId.isNotEmpty() && token.isNotEmpty()) {
+                val name = deviceName.ifEmpty { binding.tvDeviceName.text.toString() }
+                saveLink(LinkDevice(deviceId, name, token, serverUrl))
+                renderMyDevices()
+            }
+            toast("永久链接已建立，以后可直接连接")
+        }
+    }
+
+    override fun onLinkFailed(message: String) {
+        runOnUiThread {
+            linkPending = false
+            binding.linkPendingPanel.visibility = View.GONE
+            toast(message)
+        }
+    }
+
+    override fun onLinkRevoked() {
+        runOnUiThread { toast("永久链接已解除") }
+    }
+
+    private fun confirmUnbind(link: LinkDevice) {
+        AlertDialog.Builder(this, R.style.ConfirmDialogTheme)
+            .setTitle("解除永久链接")
+            .setMessage("解除后，连接「${link.deviceName}」需要重新输入配对码。")
+            .setPositiveButton("解除") { _, _ ->
+                links.removeAll { it.deviceId == link.deviceId }
+                saveLinks()
+                renderMyDevices()
+                if (isPaired) socket.send(JSONObject().put("type", "link_revoke"))
+                toast("已解除")
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    private fun renderMyDevices() {
+        val container = binding.myDevices
+        container.removeAllViews()
+        val hasLinks = links.isNotEmpty()
+        binding.tvMyDevices.visibility = if (hasLinks) View.VISIBLE else View.GONE
+        binding.myDevicesScroll.visibility = if (hasLinks) View.VISIBLE else View.GONE
+        links.forEach { container.addView(buildDeviceChip(it)) }
+    }
+
+    private fun buildDeviceChip(link: LinkDevice): View {
+        val chip = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(18), dp(10), dp(18), dp(10))
+            background = ContextCompat.getDrawable(this@ControllerActivity, R.drawable.bg_tool_button)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { marginEnd = dp(8) }
+            isClickable = true
+            isFocusable = true
+        }
+        chip.addView(TextView(this).apply {
+            text = link.deviceName.ifEmpty { "已链接设备" }
+            setTextColor(Color.parseColor("#E6EDF3"))
+            textSize = 14f
+        })
+        chip.addView(TextView(this).apply {
+            text = "永久链接"
+            setTextColor(Color.parseColor("#58A6FF"))
+            textSize = 11f
+            setPadding(0, dp(2), 0, 0)
+        })
+        chip.setOnClickListener { startLinkConnect(link) }
+        chip.setOnLongClickListener { confirmUnbind(link); true }
+        return chip
+    }
+
+    private fun loadLinks() {
+        links.clear()
+        val raw = prefs.getString(PREF_LINKS, null) ?: return
+        try {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val deviceId = o.optString("deviceId", "")
+                val token = o.optString("token", "")
+                if (deviceId.isEmpty() || token.isEmpty()) continue
+                links.add(LinkDevice(
+                    deviceId,
+                    o.optString("deviceName", ""),
+                    token,
+                    o.optString("serverUrl", serverUrl)
+                ))
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "读取永久链接失败: ${e.message}")
+        }
+    }
+
+    private fun saveLink(link: LinkDevice) {
+        links.removeAll { it.deviceId == link.deviceId }
+        links.add(0, link)
+        saveLinks()
+    }
+
+    private fun saveLinks() {
+        val arr = JSONArray()
+        links.forEach { link ->
+            arr.put(JSONObject().apply {
+                put("deviceId", link.deviceId)
+                put("deviceName", link.deviceName)
+                put("token", link.token)
+                put("serverUrl", link.serverUrl)
+            })
+        }
+        prefs.edit().putString(PREF_LINKS, arr.toString()).apply()
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     // ==================== 系统 UI ====================
 

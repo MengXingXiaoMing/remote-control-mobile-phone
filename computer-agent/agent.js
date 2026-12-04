@@ -11,9 +11,11 @@ const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+const crypto = require('crypto');
 const WebSocket = require('ws');
 
 const CONFIG_FILE = path.join(__dirname, 'config.json');
+const DEVICE_FILE = path.join(__dirname, 'device.json');
 
 // 控制台输出同时写入文件，方便排查问题时查看（超过 2MB 时自动清空）
 const LOG_FILE = path.join(__dirname, 'agent.log');
@@ -35,7 +37,9 @@ const defaults = {
     code: '',
     maxWidth: 1280,
     quality: 50,
-    fps: 15
+    fps: 15,
+    // 永久链接是否免确认（默认信任已绑定过的控制端）
+    autoAccept: true
 };
 
 let config = Object.assign({}, defaults);
@@ -84,6 +88,30 @@ let pairingCode = String(config.code || '').trim();
 if (!pairingCode) {
     pairingCode = String(Math.floor(100000 + Math.random() * 900000));
 }
+
+// 设备唯一标识：写入 device.json，永久链接靠它找到这台电脑
+function loadDeviceId() {
+    try {
+        if (fs.existsSync(DEVICE_FILE)) {
+            const data = JSON.parse(fs.readFileSync(DEVICE_FILE, 'utf8'));
+            if (data && data.deviceId) return String(data.deviceId);
+        }
+    } catch (e) {
+        // 文件损坏就重新生成
+    }
+    const id = 'pc-' + crypto.randomBytes(8).toString('hex');
+    try {
+        fs.writeFileSync(DEVICE_FILE, JSON.stringify({ deviceId: id }, null, 2));
+    } catch (e) {
+        // 写不进去也不影响本次运行
+    }
+    return id;
+}
+
+const deviceId = loadDeviceId();
+
+// 永久链接申请期间暂停键鼠转发，等本机确认
+let linkPending = false;
 
 let ws = null;
 let confirmed = false;
@@ -171,6 +199,8 @@ function connect() {
             type: 'register',
             role: 'device',
             code: pairingCode,
+            deviceId,
+            autoAccept: config.autoAccept !== false,
             deviceInfo: {
                 platform: 'windows',
                 model: os.hostname(),
@@ -233,6 +263,39 @@ function handleServerMessage(msg) {
             // 自动确认：电脑被控端无人值守，直接放行
             confirmConnection();
             break;
+        case 'link_request':
+            // 永久链接申请：弹窗让机主确认，期间不接受任何操作
+            linkPending = true;
+            console.log('');
+            console.log('>>> 控制端申请建立永久链接，等待本机确认...');
+            askConfirm(
+                '永久链接申请',
+                '控制端请求与本机建立永久链接。\n\n同意后，对方以后可以直接连入这台电脑，不再需要配对码。\n\n是否同意？',
+                (agree) => {
+                    linkPending = false;
+                    sendLinkAnswer(agree);
+                    console.log(agree ? '[永久链接] 已同意' : '[永久链接] 已拒绝');
+                }
+            );
+            break;
+        case 'link_created':
+            console.log('[永久链接] 已建立，控制端以后可以免配对码直接连入');
+            break;
+        case 'link_rejected':
+            linkPending = false;
+            console.log('[永久链接] 对方未同意本次申请');
+            break;
+        case 'link_timeout':
+            linkPending = false;
+            console.log('[永久链接] 申请已超时失效');
+            break;
+        case 'link_failed':
+            linkPending = false;
+            console.log(`[永久链接] 申请失败：${msg.message || '未知原因'}`);
+            break;
+        case 'link_revoked':
+            console.log('[永久链接] 这台设备与控制端的绑定已解除');
+            break;
         case 'paired':
             confirmed = true;
             console.log('[状态] 控制端已接入，开始传输画面');
@@ -259,6 +322,57 @@ function confirmConnection() {
     }
 }
 
+function sendLinkAnswer(accept) {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({
+            type: 'link_answer',
+            accept: !!accept,
+            autoAccept: config.autoAccept !== false
+        }));
+    }
+}
+
+/**
+ * 弹出 Windows 原生确认框（异步，不阻塞事件循环）
+ * 用 -EncodedCommand 传脚本，避免中文在命令行里乱码
+ */
+function askConfirm(title, text, callback) {
+    const quote = (s) => `'${String(s).replace(/'/g, "''")}'`;
+    const script = [
+        'Add-Type -AssemblyName System.Windows.Forms',
+        `$r = [System.Windows.Forms.MessageBox]::Show(${quote(text)}, ${quote(title)}, 'YesNo', 'Question')`,
+        'Write-Output $r'
+    ].join('; ');
+    const encoded = Buffer.from(script, 'utf16le').toString('base64');
+
+    let done = false;
+    const finish = (result) => {
+        if (done) return;
+        done = true;
+        callback(result);
+    };
+
+    try {
+        const child = spawn('powershell.exe',
+            ['-NoProfile', '-STA', '-EncodedCommand', encoded],
+            { windowsHide: true });
+
+        let out = '';
+        child.stdout.on('data', (chunk) => { out += chunk.toString(); });
+        child.on('error', () => finish(false));
+        child.on('close', () => finish(/^Yes/i.test(out.trim())));
+
+        // 60 秒没人点，等同拒绝，和服务端的超时保持一致
+        setTimeout(() => {
+            if (done) return;
+            try { child.kill(); } catch (e) { /* 忽略 */ }
+            finish(false);
+        }, 60000);
+    } catch (e) {
+        finish(false);
+    }
+}
+
 // ============ 控制指令转发 ============
 
 const BUTTON_MAP = { left: 'l', right: 'r', middle: 'm', l: 'l', r: 'r', m: 'm' };
@@ -279,6 +393,9 @@ const VK_MAP = {
 };
 
 function forwardToScreen(msg) {
+    // 永久链接申请期间冻结操作
+    if (linkPending) return;
+
     const x = typeof msg.x === 'number' ? msg.x : null;
     const y = typeof msg.y === 'number' ? msg.y : null;
     const button = BUTTON_MAP[msg.button] || 'l';
