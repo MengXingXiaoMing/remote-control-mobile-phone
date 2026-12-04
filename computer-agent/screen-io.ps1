@@ -62,10 +62,6 @@ public class RemoteInput {
     // 控制期间阻止系统息屏 / 睡眠
     [DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint esFlags);
 
-    // 检测当前是否处于锁屏（安全桌面）状态
-    [DllImport("user32.dll", SetLastError = true)] public static extern IntPtr OpenInputDesktop(uint dwFlags, bool fInherit, uint dwDesiredAccess);
-    [DllImport("user32.dll", SetLastError = true)] public static extern bool CloseDesktop(IntPtr hDesktop);
-
     public const uint MOVE = 0x0001;
     public const uint LEFTDOWN = 0x0002, LEFTUP = 0x0004;
     public const uint RIGHTDOWN = 0x0008, RIGHTUP = 0x0010;
@@ -238,14 +234,12 @@ $nextFrame = [DateTime]::Now
 $frames = 0
 $pending = $stdin.ReadLineAsync()
 
-# 锁屏检测：锁屏后画面会停在最后一帧，需要让控制端知道
-$lastLockCheckMs = [Environment]::TickCount64
-$screenLocked = $false
-
 # 重复帧去重：画面没变化就不重复发送，网络差时能省下大量带宽
+# 用 Ticks 做时间比较（纯 Int64 运算，避免 DateTime 相减的重载问题）
 $md5 = [System.Security.Cryptography.MD5]::Create()
 $lastFrameHash = ''
-$lastSendMs = [Environment]::TickCount64
+$lastSendTicks = [DateTime]::Now.Ticks
+$keepAliveTicks = [int64]30000000   # 3 秒
 
 while ($true) {
     # Drain every queued command before the next capture.
@@ -263,21 +257,6 @@ while ($true) {
         $pending = $stdin.ReadLineAsync()
     }
 
-    if (([Environment]::TickCount64 - $lastLockCheckMs) -ge 2000) {
-        $lastLockCheckMs = [Environment]::TickCount64
-        $isLocked = $false
-        $desk = [RemoteInput]::OpenInputDesktop(0, $false, 0x0001)
-        if ($desk -eq [IntPtr]::Zero) {
-            $isLocked = $true
-        } else {
-            [RemoteInput]::CloseDesktop($desk) | Out-Null
-        }
-        if ($isLocked -ne $screenLocked) {
-            $screenLocked = $isLocked
-            if ($isLocked) { Write-Log "SCREEN_LOCKED" } else { Write-Log "SCREEN_UNLOCKED" }
-        }
-    }
-
     try {
         $hdc = $dstG.GetHdc()
         [RemoteInput]::SetStretchBltMode($hdc, 3) | Out-Null
@@ -290,10 +269,10 @@ while ($true) {
 
         # 只有画面真的变了才发；静止超过 3 秒补发一帧，避免控制端以为卡死
         $hash = [BitConverter]::ToString($md5.ComputeHash($bytes))
-        $nowMs = [Environment]::TickCount64
-        if ($hash -ne $lastFrameHash -or ($nowMs - $lastSendMs) -ge 3000) {
+        $nowTicks = [DateTime]::Now.Ticks
+        if ($hash -ne $lastFrameHash -or ($nowTicks - $lastSendTicks) -ge $keepAliveTicks) {
             $lastFrameHash = $hash
-            $lastSendMs = $nowMs
+            $lastSendTicks = $nowTicks
             $b64 = [Convert]::ToBase64String($bytes)
             $buf = [System.Text.Encoding]::ASCII.GetBytes("F$b64`n")
             $stdout.Write($buf, 0, $buf.Length)
