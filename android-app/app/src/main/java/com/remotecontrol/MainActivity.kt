@@ -6,9 +6,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.projection.MediaProjectionManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.CountDownTimer
+import android.os.PowerManager
 import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.View
@@ -128,6 +130,8 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         updateUI()
+        // 从后台回来时补一次重连，避免挂后台被系统冻死后一直连不上
+        WebSocketManager.ensureConnected()
         ServiceManager.onStatusChange = { status ->
             runOnUiThread {
                 binding.tvStatus.text = status
@@ -279,11 +283,33 @@ class MainActivity : AppCompatActivity() {
         prefs.edit().putString("server_url", serverUrl).apply()
         addServerToHistory(serverUrl)
 
+        requestIgnoreBatteryOptimization()
+
         pairingCode = generateCode()
 
         val projectionManager =
             getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         screenCaptureLauncher.launch(projectionManager.createScreenCaptureIntent())
+    }
+
+    /**
+     * 被控端要长期挂在后台，必须避开系统的省电管控，否则会被冻结导致连接断开。
+     * 只在第一次启动时请求一次。
+     */
+    private fun requestIgnoreBatteryOptimization() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+        if (prefs.getBoolean("asked_battery_opt", false)) return
+        try {
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            if (pm.isIgnoringBatteryOptimizations(packageName)) return
+            prefs.edit().putBoolean("asked_battery_opt", true).apply()
+            startActivity(Intent(
+                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                Uri.parse("package:$packageName")
+            ))
+        } catch (e: Exception) {
+            android.util.Log.w("MainActivity", "请求忽略电池优化失败: ${e.message}")
+        }
     }
 
     private fun stopRemoteControl() {

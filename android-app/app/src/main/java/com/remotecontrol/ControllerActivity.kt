@@ -200,10 +200,17 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
     override fun onDestroy() {
         super.onDestroy()
         releaseHeldKeys()
+        socket.listener = null
         socket.disconnect()
         decodeExecutor.shutdownNow()
         binding.tvFps.removeCallbacks(fpsRunnable)
         binding.ivScreen.removeCallbacks(longPressRunnable)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // 挂后台回来时连接可能已经被系统断掉了，立刻补一次重连
+        socket.ensureConnected()
     }
 
     // ==================== 连接 ====================
@@ -231,12 +238,17 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
     override fun onStatus(message: String) {
         runOnUiThread {
             if (!isPaired) binding.tvConnectStatus.text = message
+            // 重连过程中把服务器的提示同步到顶部提示条
+            if (message.isNotEmpty() && binding.tvReconnect.visibility == View.VISIBLE) {
+                binding.tvReconnect.text = message
+            }
         }
     }
 
     override fun onPaired(deviceInfo: JSONObject) {
         runOnUiThread {
             isPaired = true
+            binding.tvReconnect.visibility = View.GONE
             isPcMode = deviceInfo.optString("platform") == "windows"
             val name = deviceInfo.optString("model").ifEmpty {
                 if (isPcMode) "Windows 电脑" else "Android 设备"
@@ -312,8 +324,36 @@ class ControllerActivity : AppCompatActivity(), ControllerWebSocket.Listener {
             binding.btnConnect.isEnabled = true
             linkPending = false
             binding.linkPendingPanel.visibility = View.GONE
+            binding.tvReconnect.visibility = View.GONE
             resetToConnectPanel()
             toast(reason)
+        }
+    }
+
+    /** 网络中断：留着画面和当前会话，后台自动重连，不把用户踢回首页 */
+    override fun onReconnecting(attempt: Int, reason: String) {
+        runOnUiThread {
+            binding.tvReconnect.visibility = View.VISIBLE
+            binding.tvReconnect.text = "网络中断，正在重连…（第 $attempt 次）"
+            if (!isPaired) binding.tvConnectStatus.text = "正在重连服务器……"
+        }
+    }
+
+    override fun onReconnected() {
+        runOnUiThread {
+            binding.tvReconnect.visibility = View.GONE
+        }
+    }
+
+    /** 被控设备掉线：连接不关，等它重新上线后自动接回 */
+    override fun onDeviceLost(message: String) {
+        runOnUiThread {
+            isPaired = false
+            releaseHeldKeys()
+            resetToConnectPanel()
+            binding.tvConnectStatus.text = message
+            binding.btnConnect.isEnabled = false
+            binding.tvReconnect.visibility = View.GONE
         }
     }
 

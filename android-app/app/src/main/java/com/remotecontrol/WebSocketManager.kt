@@ -18,7 +18,8 @@ import javax.net.ssl.X509TrustManager
 object WebSocketManager {
 
     private const val TAG = "WebSocketManager"
-    private const val RECONNECT_DELAY = 3000L
+    private const val RECONNECT_MIN = 1000L
+    private const val RECONNECT_MAX = 15000L
 
     private var webSocket: WebSocket? = null
     private var client: OkHttpClient? = null
@@ -33,6 +34,8 @@ object WebSocketManager {
     private var appContext: Context? = null
     private var deviceId = ""
     private var autoAccept = true
+    private var reconnectDelay = RECONNECT_MIN
+    private var reconnectScheduled = false
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -60,8 +63,24 @@ object WebSocketManager {
     private fun doConnect() {
         if (serverUrl.isEmpty()) return
 
+        // 重连前先把上一条连接和线程池清掉，否则越连越多
+        try {
+            webSocket?.cancel()
+        } catch (e: Exception) {
+            Log.w(TAG, "关闭旧连接出错: ${e.message}")
+        }
+        webSocket = null
+        try {
+            client?.dispatcher?.executorService?.shutdown()
+            client?.connectionPool?.evictAll()
+        } catch (e: Exception) {
+            Log.w(TAG, "清理连接池出错: ${e.message}")
+        }
+        client = null
+
         val builder = OkHttpClient.Builder()
-            .pingInterval(30, TimeUnit.SECONDS)
+            // 心跳短一点，切后台/锁屏回来后能尽快发现半死连接
+            .pingInterval(15, TimeUnit.SECONDS)
             .readTimeout(0, TimeUnit.SECONDS)
             .connectTimeout(10, TimeUnit.SECONDS)
         appContext?.let { applySsl(builder, it) }
@@ -74,6 +93,7 @@ object WebSocketManager {
             override fun onOpen(ws: WebSocket, response: Response) {
                 Log.i(TAG, "WebSocket connected")
                 isConnected = true
+                reconnectDelay = RECONNECT_MIN
 
                 val register = JSONObject().apply {
                     put("type", "register")
@@ -143,7 +163,7 @@ object WebSocketManager {
                 Log.i(TAG, "WebSocket closed: code=$code reason=$reason")
                 isConnected = false
                 if (shouldReconnect) {
-                    ServiceManager.updateStatus("正在重连服务器...(关闭码:$code)")
+                    ServiceManager.onConnectionLost("正在重连服务器……")
                     scheduleReconnect()
                 } else {
                     ServiceManager.updateStatus("连接已断开(码:$code)")
@@ -155,7 +175,7 @@ object WebSocketManager {
                 isConnected = false
                 val code = response?.code ?: -1
                 if (shouldReconnect) {
-                    ServiceManager.updateStatus("正在重连...(错误:${t.message})")
+                    ServiceManager.onConnectionLost("网络中断，正在重连……")
                     scheduleReconnect()
                 } else {
                     ServiceManager.updateStatus("连接失败:${t.message}(码:$code)")
@@ -194,12 +214,23 @@ object WebSocketManager {
     }
 
     private fun scheduleReconnect() {
+        if (reconnectScheduled) return
+        reconnectScheduled = true
+        val delay = reconnectDelay
+        // 指数退避：1s → 2s → 5s → 10s → 15s，避免网络没恢复时疯狂重试
+        reconnectDelay = when {
+            reconnectDelay < 2000 -> 2000L
+            reconnectDelay < 5000 -> 5000L
+            reconnectDelay < 10000 -> 10000L
+            else -> RECONNECT_MAX
+        }
         mainHandler.postDelayed({
+            reconnectScheduled = false
             if (shouldReconnect && !isConnected) {
                 Log.i(TAG, "Reconnecting...")
                 doConnect()
             }
-        }, RECONNECT_DELAY)
+        }, delay)
     }
 
     fun sendFrame(data: ByteArray) {
@@ -246,6 +277,8 @@ object WebSocketManager {
 
     fun disconnect() {
         shouldReconnect = false
+        reconnectScheduled = false
+        reconnectDelay = RECONNECT_MIN
         mainHandler.removeCallbacksAndMessages(null)
         try {
             webSocket?.close(1000, "disconnect")
@@ -257,6 +290,19 @@ object WebSocketManager {
         client?.connectionPool?.evictAll()
         client = null
         isConnected = false
+    }
+
+    /**
+     * 从后台/锁屏回来时调用：如果连接已经悄悄断掉就立刻重连，
+     * 不用等退避定时器慢慢等。
+     */
+    fun ensureConnected() {
+        if (!shouldReconnect || isConnected || serverUrl.isEmpty()) return
+        mainHandler.removeCallbacksAndMessages(null)
+        reconnectScheduled = false
+        reconnectDelay = RECONNECT_MIN
+        Log.i(TAG, "前台恢复，立即重连")
+        doConnect()
     }
 
     fun isConnected(): Boolean = isConnected

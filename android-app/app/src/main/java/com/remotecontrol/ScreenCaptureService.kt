@@ -20,6 +20,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
+import android.os.PowerManager
 import android.util.Log
 import android.view.WindowManager
 import androidx.core.app.NotificationCompat
@@ -46,6 +47,7 @@ class ScreenCaptureService : Service() {
     private var mediaProjection: MediaProjection? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
+    private var wakeLock: PowerManager.WakeLock? = null
     private lateinit var handlerThread: HandlerThread
     private lateinit var handler: Handler
 
@@ -92,6 +94,7 @@ class ScreenCaptureService : Service() {
         }
 
         startForegroundCompat()
+        acquireWakeLock()
 
         ServiceManager.isRunning = true
         ServiceManager.onStatusChange?.let { }
@@ -226,6 +229,33 @@ class ScreenCaptureService : Service() {
         return Pair(point.x, point.y)
     }
 
+    /**
+     * 持有一个 CPU 唤醒锁：锁屏或切后台后系统会进入休眠，
+     * 网络和 WebSocket 心跳会被挂起，控制端就会「挂一会就断开」。
+     */
+    private fun acquireWakeLock() {
+        if (wakeLock != null) return
+        try {
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "RemoteControl:capture").apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+            Log.i(TAG, "已持有唤醒锁，后台/锁屏保持连接")
+        } catch (e: Exception) {
+            Log.w(TAG, "获取唤醒锁失败: ${e.message}")
+        }
+    }
+
+    private fun releaseWakeLock() {
+        try {
+            wakeLock?.let { if (it.isHeld) it.release() }
+        } catch (e: Exception) {
+            Log.w(TAG, "释放唤醒锁失败: ${e.message}")
+        }
+        wakeLock = null
+    }
+
     private fun startForegroundCompat() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
@@ -289,6 +319,7 @@ class ScreenCaptureService : Service() {
     }
 
     private fun cleanup() {
+        releaseWakeLock()
         cleanupExceptWebSocket()
         WebSocketManager.disconnect()
         ServiceManager.isRunning = false

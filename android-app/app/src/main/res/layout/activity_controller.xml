@@ -23,6 +23,22 @@
         android:src="@drawable/ic_cursor"
         android:visibility="gone" />
 
+    <!-- 网络抖动提示条：断开后自动重连，不打断使用 -->
+    <TextView
+        android:id="@+id/tv_reconnect"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginTop="18dp"
+        android:background="@drawable/bg_settings_panel"
+        android:elevation="13dp"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="8dp"
+        android:text="网络中断，正在重连…"
+        android:textColor="#F0B429"
+        android:textSize="12sp"
+        android:visibility="gone" />
+
     <!-- 锁屏提示 -->
     <LinearLayout
         android:id="@+id/lock_tip"

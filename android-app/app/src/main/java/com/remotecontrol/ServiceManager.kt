@@ -76,6 +76,12 @@ object ServiceManager {
         updateStatus("控制端已断开")
     }
 
+    /** 网络中断：停止推流并提示正在重连 */
+    fun onConnectionLost(message: String) {
+        isPaired = false
+        updateStatus(message)
+    }
+
     fun onCommand(cmd: JSONObject) {
         val service = accessibilityService
         if (service == null) {

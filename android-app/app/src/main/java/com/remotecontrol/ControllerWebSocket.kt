@@ -1,6 +1,9 @@
 package com.remotecontrol
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -18,11 +21,14 @@ import javax.net.ssl.X509TrustManager
 
 /**
  * 控制端连接：向中继服务器注册为 controller，接收画面帧、发送鼠标键盘指令。
+ * 网络抖动或切到后台被系统冻结后会自动重连，不需要用户手动重连。
  */
 class ControllerWebSocket(private val context: Context) {
 
     companion object {
         private const val TAG = "ControllerWS"
+        private val RECONNECT_DELAYS = longArrayOf(1000, 2000, 3000, 5000, 8000, 12000, 15000)
+        private const val CONNECT_TIMEOUT_MS = 8000L
     }
 
     interface Listener {
@@ -34,7 +40,7 @@ class ControllerWebSocket(private val context: Context) {
         fun onStatus(message: String)
         /** 收到一帧 JPEG 画面（网络线程回调） */
         fun onFrame(jpeg: ByteArray)
-        /** 连接结束，reason 用于界面提示 */
+        /** 连接彻底结束（被拒绝、被占用、用户主动断开等） */
         fun onClosed(reason: String)
         /** 被控电脑锁屏状态变化 */
         fun onScreenLockChanged(locked: Boolean)
@@ -46,24 +52,39 @@ class ControllerWebSocket(private val context: Context) {
         fun onLinkFailed(message: String)
         /** 永久链接被解除 */
         fun onLinkRevoked()
+        /** 网络中断，正在自动重连 */
+        fun onReconnecting(attempt: Int, reason: String)
+        /** 重连成功 */
+        fun onReconnected()
+        /** 被控设备掉线（连接还在，等它重新上线） */
+        fun onDeviceLost(message: String)
     }
+
+    private val handler = Handler(Looper.getMainLooper())
 
     private var webSocket: WebSocket? = null
     private var client: OkHttpClient? = null
 
     @Volatile
     private var connected = false
+    private var autoReconnect = false
+    private var attempt = 0
+    private var reconnectScheduled = false
+    private var connectingSince = 0L
+    private var register: JSONObject? = null
+    private var url = ""
 
     var listener: Listener? = null
 
     fun connect(serverUrl: String, code: String, controllerId: String, controllerName: String) {
-        open(serverUrl, JSONObject().apply {
+        register = JSONObject().apply {
             put("type", "register")
             put("role", "controller")
             put("code", code)
             put("controllerId", controllerId)
             put("controllerName", controllerName)
-        })
+        }
+        start(serverUrl)
     }
 
     /** 用永久链接的 token 直连，不用配对码 */
@@ -74,27 +95,44 @@ class ControllerWebSocket(private val context: Context) {
         controllerId: String,
         controllerName: String
     ) {
-        open(serverUrl, JSONObject().apply {
+        register = JSONObject().apply {
             put("type", "register")
             put("role", "controller")
             put("linkToken", token)
             put("deviceId", deviceId)
             put("controllerId", controllerId)
             put("controllerName", controllerName)
-        })
+        }
+        start(serverUrl)
     }
 
-    private fun open(serverUrl: String, register: JSONObject) {
-        disconnect()
+    private fun start(serverUrl: String) {
+        resetSocket()
+        if (serverUrl.isBlank()) return
+        this.url = serverUrl
+        autoReconnect = true
+        attempt = 0
+        open()
+    }
 
-        client = buildClient()
-        val request = Request.Builder().url(serverUrl).build()
+    private fun open() {
+        reconnectScheduled = false
+        connected = false
+        connectingSince = SystemClock.elapsedRealtime()
 
-        webSocket = client?.newWebSocket(request, object : WebSocketListener() {
+        closeSocket()
+
+        val c = buildClient()
+        client = c
+        val request = Request.Builder().url(url).build()
+        val payload = register ?: return
+
+        webSocket = c.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(ws: WebSocket, response: Response) {
                 Log.i(TAG, "已连接服务器")
                 connected = true
-                ws.send(register.toString())
+                connectingSince = 0
+                ws.send(payload.toString())
             }
 
             override fun onMessage(ws: WebSocket, bytes: ByteString) {
@@ -116,13 +154,13 @@ class ControllerWebSocket(private val context: Context) {
 
             override fun onClosed(ws: WebSocket, code: Int, reason: String) {
                 connected = false
-                listener?.onClosed(closeReason(code, reason))
+                handleDrop(closeReason(code, reason))
             }
 
             override fun onFailure(ws: WebSocket, t: Throwable, response: Response?) {
                 connected = false
-                Log.e(TAG, "连接失败: ${t.message}")
-                listener?.onClosed("连接失败：${t.message}")
+                Log.w(TAG, "连接失败: ${t.message}")
+                handleDrop("连接失败：${t.message}")
             }
         })
     }
@@ -131,14 +169,21 @@ class ControllerWebSocket(private val context: Context) {
         when (msg.optString("type", "")) {
             "paired" -> {
                 val info = msg.optJSONObject("deviceInfo") ?: JSONObject()
+                val wasReconnect = attempt > 0
+                attempt = 0
+                connectingSince = 0
                 listener?.onPaired(info)
+                if (wasReconnect) listener?.onReconnected()
             }
-            "waiting_for_device" -> listener?.onStatus("等待设备上线……\n请先在被控设备上启动被控端")
+            "waiting_for_device" ->
+                listener?.onStatus("等待设备上线……\n请先在被控设备上启动被控端")
             "waiting_confirmation" -> listener?.onStatus("等待对方确认连接……")
-            "rejected" -> listener?.onClosed("对方拒绝了本次连接")
-            "busy" -> listener?.onClosed("该设备已被其他控制端占用")
+            "rejected" -> fail("对方拒绝了本次连接")
+            "busy" -> fail("该设备已被其他控制端占用")
             "queued" -> listener?.onStatus("服务器繁忙，当前排在第 ${msg.optInt("position", 0)} 位")
-            "disconnected" -> listener?.onClosed("被控设备已断开")
+            "disconnected" -> {
+                listener?.onDeviceLost("被控设备已断开，等待对方重新上线……")
+            }
             "screen_locked" -> listener?.onScreenLockChanged(true)
             "screen_unlocked" -> listener?.onScreenLockChanged(false)
             "link_waiting" -> listener?.onLinkWaiting()
@@ -154,10 +199,61 @@ class ControllerWebSocket(private val context: Context) {
         }
     }
 
+    /** 连接掉线：能重连就重连，不能重连才通知界面结束 */
+    private fun handleDrop(reason: String) {
+        connectingSince = 0
+        if (!autoReconnect) {
+            listener?.onClosed(reason)
+            return
+        }
+        attempt++
+        val delay = RECONNECT_DELAYS[minOf(attempt - 1, RECONNECT_DELAYS.size - 1)]
+        listener?.onReconnecting(attempt, reason)
+        if (reconnectScheduled) return
+        reconnectScheduled = true
+        handler.postDelayed({
+            reconnectScheduled = false
+            if (autoReconnect) open()
+        }, delay)
+    }
+
+    /** 被拒绝/被占用这类情况重连也没用，直接结束 */
+    private fun fail(reason: String) {
+        autoReconnect = false
+        handler.removeCallbacksAndMessages(null)
+        reconnectScheduled = false
+        listener?.onClosed(reason)
+    }
+
+    private fun closeSocket() {
+        try {
+            webSocket?.cancel()
+        } catch (e: Exception) {
+            Log.w(TAG, "关闭旧连接出错: ${e.message}")
+        }
+        webSocket = null
+        try {
+            client?.dispatcher?.executorService?.shutdown()
+            client?.connectionPool?.evictAll()
+        } catch (e: Exception) {
+            Log.w(TAG, "清理旧连接池出错: ${e.message}")
+        }
+        client = null
+    }
+
+    private fun resetSocket() {
+        handler.removeCallbacksAndMessages(null)
+        closeSocket()
+        connected = false
+        connectingSince = 0
+        reconnectScheduled = false
+    }
+
     private fun closeReason(code: Int, reason: String): String {
         return when {
             reason.isNotEmpty() -> reason
             code == 4002 -> "该设备已被占用"
+            code == 4003 -> "永久链接已失效"
             else -> "连接已断开"
         }
     }
@@ -171,17 +267,35 @@ class ControllerWebSocket(private val context: Context) {
 
     fun isConnected(): Boolean = connected
 
+    /**
+     * 从后台回到前台时调用：如果连接已经悄悄断掉（系统冻结过进程），
+     * 立刻重连，而不是傻等退避定时器。
+     */
+    fun ensureConnected() {
+        if (!autoReconnect) return
+        if (connected) return
+        if (connectingSince > 0
+            && SystemClock.elapsedRealtime() - connectingSince < CONNECT_TIMEOUT_MS
+        ) {
+            return
+        }
+        handler.removeCallbacksAndMessages(null)
+        reconnectScheduled = false
+        attempt = 0
+        open()
+    }
+
     fun disconnect() {
+        autoReconnect = false
+        handler.removeCallbacksAndMessages(null)
+        reconnectScheduled = false
         connected = false
         try {
             webSocket?.close(1000, "bye")
         } catch (e: Exception) {
             Log.w(TAG, "关闭连接出错: ${e.message}")
         }
-        webSocket = null
-        client?.dispatcher?.executorService?.shutdown()
-        client?.connectionPool?.evictAll()
-        client = null
+        closeSocket()
     }
 
     /**
@@ -189,7 +303,8 @@ class ControllerWebSocket(private val context: Context) {
      */
     private fun buildClient(): OkHttpClient {
         val builder = OkHttpClient.Builder()
-            .pingInterval(30, TimeUnit.SECONDS)
+            // 心跳短一点，切后台回来能尽快发现半死连接
+            .pingInterval(15, TimeUnit.SECONDS)
             .readTimeout(0, TimeUnit.SECONDS)
             .connectTimeout(10, TimeUnit.SECONDS)
 

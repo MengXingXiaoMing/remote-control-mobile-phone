@@ -146,13 +146,21 @@ function attachLinkController(session, controllerWs, binding) {
     if (!controllerWs || controllerWs.readyState !== WebSocket.OPEN) return false;
     if (!session.device || session.device.readyState !== WebSocket.OPEN) return false;
 
-    // 一机一控
+    // 一机一控（同一个控制端重连时替换旧连接）
     if (session.controller && session.controller !== controllerWs
         && session.controller.readyState === WebSocket.OPEN) {
-        sendJson(controllerWs, { type: 'busy' });
-        try { controllerWs.close(4002, 'busy'); } catch (e) { /* 忽略 */ }
-        console.log(`[${session.code}] 永久链接被阻拦：设备已被其他控制端占用`);
-        return false;
+        if (session.controllerId && session.controllerId === binding.controllerId) {
+            try { session.controller.close(4001, 'replaced'); } catch (e) { /* 忽略 */ }
+            session.controller = null;
+            session.confirmed = false;
+            releaseSessionSlot(session);
+            console.log(`[${session.code}] 同一控制端重连，已替换旧连接`);
+        } else {
+            sendJson(controllerWs, { type: 'busy' });
+            try { controllerWs.close(4002, 'busy'); } catch (e) { /* 忽略 */ }
+            console.log(`[${session.code}] 永久链接被阻拦：设备已被其他控制端占用`);
+            return false;
+        }
     }
 
     session.controller = controllerWs;
@@ -168,6 +176,14 @@ function attachLinkController(session, controllerWs, binding) {
         sendJson(session.device, { type: 'controller_request' });
     }
     return true;
+}
+
+/** 当前会话的控制端是否是该设备已绑定且免确认的信任设备 */
+function trustedBindingFor(session) {
+    if (!session.deviceId || !session.controllerId) return false;
+    const b = bindings.find(x => x.deviceId === session.deviceId
+        && x.controllerId === session.controllerId);
+    return !!b && b.autoAccept !== false;
 }
 
 /** 真正建立连接（含排队处理） */
@@ -437,10 +453,22 @@ wss.on('connection', (ws, req) => {
         if (msg.type === 'register') {
             if (msg.role === 'device') {
                 let code = String(msg.code || '');
+                const regDeviceId = String(msg.deviceId || '').trim();
                 const existing = sessions.get(code);
-                if (!code || (existing && existing.device
+                if (code && existing && existing.device
                     && existing.device !== ws
-                    && existing.device.readyState === WebSocket.OPEN)) {
+                    && existing.device.readyState === WebSocket.OPEN) {
+                    // 同一台设备重连（旧的半死连接还挂着）：踢掉旧的，沿用配对码
+                    if (regDeviceId && existing.deviceId === regDeviceId) {
+                        try { existing.device.close(4001, 'replaced'); } catch (e) { /* 忽略 */ }
+                        existing.device = null;
+                        existing.confirmed = false;
+                        releaseSessionSlot(existing);
+                        console.log(`[设备] ${code} 同一设备重连，已替换旧连接`);
+                    } else {
+                        code = generateUniqueCode();
+                    }
+                } else if (!code) {
                     code = generateUniqueCode();
                 }
 
@@ -457,8 +485,11 @@ wss.on('connection', (ws, req) => {
                 session.device = ws;
                 session.deviceInfo = msg.deviceInfo || {};
                 session.confirmed = false;
-                session.controllerId = '';
-                session.controllerName = '';
+                // 控制端身份保留：设备只是网络抖动重连时，靠它判断能不能免确认恢复
+                if (!session.controller) {
+                    session.controllerId = '';
+                    session.controllerName = '';
+                }
                 wsToCode.set(ws, code);
 
                 // 永久链接需要稳定的设备 ID，旧版本客户端没有就跳过
@@ -483,8 +514,13 @@ wss.on('connection', (ws, req) => {
                 }
 
                 if (session.controller && session.controller.readyState === WebSocket.OPEN) {
-                    session.controller.send(JSON.stringify({ type: 'waiting_confirmation' }));
-                    ws.send(JSON.stringify({ type: 'controller_request' }));
+                    // 已绑定的信任设备重连时直接恢复，不用再问一遍
+                    if (trustedBindingFor(session)) {
+                        pairSession(session);
+                    } else {
+                        sendJson(session.controller, { type: 'waiting_confirmation' });
+                        ws.send(JSON.stringify({ type: 'controller_request' }));
+                    }
                 }
 
                 console.log(`[设备] 配对码 ${code} 已注册: ${JSON.stringify(session.deviceInfo || {})}`);
@@ -529,13 +565,23 @@ wss.on('connection', (ws, req) => {
                 const session = sessions.get(code);
                 session.code = code;
 
-                // 一机一控：若已有人连接/控制，则阻拦后来者
+                // 一机一控：若已有人连接/控制，则阻拦后来者。
+                // 例外：同一个控制端 ID 说明是本机网络抖动后重连，替换掉旧的半死连接。
                 if (session.controller && session.controller !== ws
                     && session.controller.readyState === WebSocket.OPEN) {
-                    ws.send(JSON.stringify({ type: 'busy' }));
-                    try { ws.close(4002, 'busy'); } catch (e) { /* 忽略 */ }
-                    console.log(`[控制器] 被阻拦（${code} 已被占用）`);
-                    return;
+                    const sameClient = msg.controllerId
+                        && session.controllerId === String(msg.controllerId);
+                    if (!sameClient) {
+                        ws.send(JSON.stringify({ type: 'busy' }));
+                        try { ws.close(4002, 'busy'); } catch (e) { /* 忽略 */ }
+                        console.log(`[控制器] 被阻拦（${code} 已被占用）`);
+                        return;
+                    }
+                    try { session.controller.close(4001, 'replaced'); } catch (e) { /* 忽略 */ }
+                    session.controller = null;
+                    session.confirmed = false;
+                    releaseSessionSlot(session);
+                    console.log(`[控制器] ${code} 同一控制端重连，已替换旧连接`);
                 }
                 session.controller = ws;
                 wsToCode.set(ws, code);
@@ -544,8 +590,13 @@ wss.on('connection', (ws, req) => {
                 session.controllerName = String(msg.controllerName || '').trim();
 
                 if (session.device && session.device.readyState === WebSocket.OPEN) {
-                    ws.send(JSON.stringify({ type: 'waiting_confirmation' }));
-                    session.device.send(JSON.stringify({ type: 'controller_request' }));
+                    if (trustedBindingFor(session)) {
+                        // 永久链接 + 免确认：断线重连后直接恢复
+                        pairSession(session);
+                    } else {
+                        ws.send(JSON.stringify({ type: 'waiting_confirmation' }));
+                        session.device.send(JSON.stringify({ type: 'controller_request' }));
+                    }
                 } else {
                     ws.send(JSON.stringify({ type: 'waiting_for_device' }));
                 }
