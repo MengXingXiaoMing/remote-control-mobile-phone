@@ -1,0 +1,12 @@
+{
+  "name": "desktop-controller",
+  "version": "1.0.0",
+  "description": "远程控制桌面控制端（Electron 封装网页控制端，切走/最小化不断线）",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^33.0.0"
+  }
+}

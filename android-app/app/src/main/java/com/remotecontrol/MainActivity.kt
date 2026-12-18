@@ -32,10 +32,23 @@ class MainActivity : AppCompatActivity() {
     companion object {
         private const val DEFAULT_SERVER_URL = "wss://你的服务器IP:3000"
         private const val KEY_SERVER_HISTORY = "server_history"
+        private const val KEY_CURRENT_CODE = "current_pairing_code"
         private const val MAX_HISTORY = 20
     }
 
     private lateinit var binding: ActivityMainBinding
+
+    override fun attachBaseContext(newBase: Context) {
+        // 以 1280dp 长边为设计基准，按屏幕分辨率等比缩放整套界面（位置、字号、间距一起变），
+        // 避免高分辨率平板上 UI 挤在左上角、也不随分辨率变化。
+        val dm = newBase.resources.displayMetrics
+        val maxDim = maxOf(dm.widthPixels, dm.heightPixels)
+        val scale = (maxDim / dm.density / 1280f).coerceIn(0.72f, 2.0f)
+        val cfg = android.content.res.Configuration(newBase.resources.configuration)
+        cfg.densityDpi = (dm.density * scale * 160f).toInt()
+        super.attachBaseContext(newBase.createConfigurationContext(cfg))
+    }
+
     private var pairingCode = ""
     private lateinit var historyAdapter: ServerHistoryAdapter
 
@@ -56,8 +69,16 @@ class MainActivity : AppCompatActivity() {
                 @Suppress("DEPRECATION")
                 putExtra(ScreenCaptureService.EXTRA_DATA, result.data!!)
             }
-            startForegroundService(serviceIntent)
-            updateUI()
+            try {
+                ContextCompat.startForegroundService(this, serviceIntent)
+                updateUI()
+                // 等录屏授权流程结束后再请求，避免两个系统弹窗互相覆盖
+                requestIgnoreBatteryOptimization()
+            } catch (e: Exception) {
+                ServiceManager.isRunning = false
+                binding.tvStatus.text = "无法启动后台服务：${e.message}"
+                updateUI()
+            }
         } else {
             binding.tvStatus.text = "屏幕捕获权限被拒绝"
         }
@@ -76,6 +97,9 @@ class MainActivity : AppCompatActivity() {
         binding.etServerUrl.setText(
             prefs.getString("server_url", DEFAULT_SERVER_URL)
         )
+        if (ServiceManager.isRunning) {
+            pairingCode = prefs.getString(KEY_CURRENT_CODE, "").orEmpty()
+        }
 
         binding.tvClearHistory.setOnClickListener {
             clearServerHistory()
@@ -147,13 +171,14 @@ class MainActivity : AppCompatActivity() {
         ServiceManager.onCodeAssigned = { code ->
             runOnUiThread {
                 pairingCode = code
+                prefs.edit().putString(KEY_CURRENT_CODE, code).apply()
                 binding.tvPairingCode.text = code
             }
         }
         ServiceManager.onLinkRequest = { controllerName ->
             runOnUiThread { showLinkRequestDialog(controllerName) }
         }
-        ServiceManager.onLinkResult = { success, message ->
+        ServiceManager.onLinkResult = { _, message ->
             runOnUiThread {
                 Toast.makeText(this, message, Toast.LENGTH_LONG).show()
             }
@@ -170,6 +195,18 @@ class MainActivity : AppCompatActivity() {
             ServiceManager.onLinkRequest = null
             ServiceManager.onLinkResult = null
         }
+    }
+
+    override fun onDestroy() {
+        confirmDialog?.dismiss()
+        countDownTimer?.cancel()
+        ServiceManager.onStatusChange = null
+        ServiceManager.onConnectionRequest = null
+        ServiceManager.onPaired = null
+        ServiceManager.onCodeAssigned = null
+        ServiceManager.onLinkRequest = null
+        ServiceManager.onLinkResult = null
+        super.onDestroy()
     }
 
     private var confirmDialog: AlertDialog? = null
@@ -193,7 +230,7 @@ class MainActivity : AppCompatActivity() {
 
         countDownTimer = object : CountDownTimer((totalSeconds * 1000).toLong(), 1000) {
             override fun onTick(millisUntilFinished: Long) {
-                val secs = (millisUntilFinished / 1000 + 1).toInt()
+                val secs = ((millisUntilFinished + 999) / 1000).toInt()
                 dialogBinding.btnAllow.text = "允许 ($secs)"
             }
 
@@ -283,9 +320,8 @@ class MainActivity : AppCompatActivity() {
         prefs.edit().putString("server_url", serverUrl).apply()
         addServerToHistory(serverUrl)
 
-        requestIgnoreBatteryOptimization()
-
         pairingCode = generateCode()
+        prefs.edit().putString(KEY_CURRENT_CODE, pairingCode).apply()
 
         val projectionManager =
             getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
@@ -314,6 +350,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun stopRemoteControl() {
         stopService(Intent(this, ScreenCaptureService::class.java))
+        ServiceManager.isRunning = false
+        ServiceManager.isPaired = false
         updateUI()
     }
 
@@ -388,11 +426,13 @@ class MainActivity : AppCompatActivity() {
             contentResolver,
             Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
         ) ?: return false
-        return enabled.contains(service)
+        return enabled.split(':').any { it.equals(service, ignoreCase = true) }
     }
 
     private fun updateUI() {
-        if (ServiceManager.isRunning) {
+        val running = ServiceManager.isRunning
+        binding.tvRoleStatus.text = if (running) "被控中" else "未开启被控"
+        if (running) {
             binding.btnToggle.text = "停止远程控制"
             binding.btnToggle.setBackgroundResource(R.drawable.btn_danger_bg)
             binding.tvPairingCode.text = pairingCode
@@ -407,12 +447,12 @@ class MainActivity : AppCompatActivity() {
             binding.etServerUrl.isEnabled = true
 
             if (isAccessibilityEnabled()) {
-                binding.tvAccessibilityStatus.text = "✓ 无障碍服务已开启"
-                binding.tvAccessibilityStatus.setTextColor(0xFF4CAF50.toInt())
+                binding.tvAccessibilityStatus.text = "无障碍服务已开启"
+                binding.tvAccessibilityStatus.setTextColor(0xFF34D399.toInt())
                 binding.btnAccessibility.visibility = View.GONE
             } else {
-                binding.tvAccessibilityStatus.text = "✗ 无障碍服务未开启（点击下方按钮开启）"
-                binding.tvAccessibilityStatus.setTextColor(0xFFFF5722.toInt())
+                binding.tvAccessibilityStatus.text = "无障碍服务未开启（点击下方按钮开启）"
+                binding.tvAccessibilityStatus.setTextColor(0xFFE8A23D.toInt())
                 binding.btnAccessibility.visibility = View.VISIBLE
             }
             binding.tvAccessibilityStatus.visibility = View.VISIBLE

@@ -5,6 +5,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- 锁屏/后台保持连接 -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -31,7 +32,7 @@
         <!-- 控制端：操作远程电脑/手机 -->
         <activity
             android:name=".ControllerActivity"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation"
             android:exported="false"
             android:theme="@style/Theme.RemoteControl"
             android:windowSoftInputMode="adjustResize" />
@@ -39,6 +40,12 @@
         <service
             android:name=".ScreenCaptureService"
             android:foregroundServiceType="mediaProjection"
+            android:exported="false" />
+
+        <!-- 控制端：切到后台时保持远程连接 -->
+        <service
+            android:name=".ControllerKeepAliveService"
+            android:foregroundServiceType="dataSync"
             android:exported="false" />
 
         <service

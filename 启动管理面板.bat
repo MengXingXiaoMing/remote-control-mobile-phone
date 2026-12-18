@@ -1,5 +1,7 @@
 @echo off
-cd /d "%~dp0"
+rem Old launcher (foreground node + a persistent console window) is deprecated.
+rem It simply opens the desktop app now: no console, everything exits with the app window.
+cd /d "%~dp0desktop-controller"
 
 where node >nul 2>nul
 if errorlevel 1 (
@@ -8,16 +10,15 @@ if errorlevel 1 (
     exit /b 1
 )
 
-if not exist "admin\node_modules\ssh2" (
-    echo First run: installing dependencies, please wait...
-    pushd admin
-    call npm install ssh2
-    popd
+if not exist "node_modules\electron\dist\electron.exe" (
+    echo First run: installing Electron, please wait...
+    call npm install
+    if not exist "node_modules\electron\dist\electron.exe" (
+        echo [ERROR] Electron binary is missing.
+        pause
+        exit /b 1
+    )
 )
 
-echo Starting admin panel...
-echo Browser will open at http://localhost:8899
-start "" cmd /c "timeout /t 2 /nobreak >nul && start http://localhost:8899"
-cd admin
-node admin-server.js
-pause
+start "" "%~dp0desktop-controller\node_modules\electron\dist\electron.exe" "%~dp0desktop-controller"
+exit /b

@@ -1,8 +1,11 @@
 package com.remotecontrol
 
 import android.content.Context
+import android.text.Editable
+import android.text.TextWatcher
 import android.util.AttributeSet
 import android.view.KeyEvent
+import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputConnectionWrapper
@@ -26,6 +29,27 @@ class RemoteInputEditText @JvmOverloads constructor(
     var onDeleteBackward: ((Int) -> Unit)? = null
     /** 特殊键，参数为键名和是否按下 */
     var onSpecialKey: ((String, Boolean) -> Unit)? = null
+
+    init {
+        // 兜底：个别输入法或外接键盘会直接把字符写进输入框，不走 commitText，
+        // 这里把“不在拼音组词状态”的文字也转发出去，避免丢字。
+        addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                val value = s?.toString().orEmpty()
+                if (value.isEmpty() || isComposing()) return
+                onCommitText?.invoke(value)
+                post { setText("") }
+            }
+        })
+    }
+
+    /** 输入法是否还在组词（拼音尚未上屏），此时回车应交给输入法选词 */
+    fun isComposing(): Boolean {
+        val editable = text ?: return false
+        return BaseInputConnection.getComposingSpanStart(editable) >= 0
+    }
 
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
         val base = super.onCreateInputConnection(outAttrs) ?: return null

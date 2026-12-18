@@ -3,5 +3,7 @@
   "code": "",
   "maxWidth": 1280,
   "quality": 50,
-  "fps": 15
+  "fps": 15,
+  "encoder": "h264",
+  "bitrate": 6000
 }

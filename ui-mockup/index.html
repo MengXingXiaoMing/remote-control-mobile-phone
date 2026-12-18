@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>远控 App · UI 修改稿（待确认）</title>
+<style>
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: #080b10; color: #E6EDF3;
+    font-family: -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page { max-width: 1240px; margin: 0 auto; padding: 30px 20px 90px; }
+  .page > h1 { font-size: 26px; margin: 0 0 10px; letter-spacing: .5px; }
+  .page > p.sub { color: #8B949E; font-size: 13.5px; line-height: 1.7; margin: 0 0 18px; }
+  .toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+  .toc a { color: #79c0ff; text-decoration: none; font-size: 12.5px; background: rgba(88,166,255,.08);
+    border: 1px solid rgba(88,166,255,.25); padding: 6px 12px; border-radius: 999px; }
+  .toc a:hover { background: rgba(88,166,255,.18); }
+
+  .tag { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px;
+    vertical-align: middle; margin-left: 6px; letter-spacing: .5px; }
+  .tag.new { color: #3FB950; background: rgba(63,185,80,.12); border: 1px solid rgba(63,185,80,.4); }
+  .tag.mod { color: #79c0ff; background: rgba(88,166,255,.12); border: 1px solid rgba(88,166,255,.4); }
+  .tag.done { color: #d2a8ff; background: rgba(210,168,255,.12); border: 1px solid rgba(210,168,255,.4); }
+
+  .mock { margin-top: 46px; }
+  .sec-head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+  .sec-head h2 { font-size: 18px; margin: 0; font-weight: 700; }
+  .sec-head .idx { width: 26px; height: 26px; border-radius: 8px; background: #1a222d; border: 1px solid rgba(255,255,255,.1);
+    display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #79c0ff; }
+
+  .tablet {
+    position: relative; width: 100%; aspect-ratio: 16 / 10; margin-top: 14px;
+    border-radius: 26px; padding: 11px;
+    background: linear-gradient(145deg, #1c222b, #05070a 70%);
+    box-shadow: 0 30px 70px rgba(0,0,0,.6), inset 0 0 0 1px rgba(255,255,255,.06);
+  }
+  .screen { position: relative; width: 100%; height: 100%; border-radius: 16px; overflow: hidden;
+    background: #0F1419; display: flex; flex-direction: column; }
+
+  .notes { margin-top: 14px; background: #0d1218; border: 1px solid rgba(255,255,255,.07); border-radius: 14px;
+    padding: 14px 18px; }
+  .notes ul { margin: 0; padding-left: 18px; }
+  .notes li { color: #b5c2cf; font-size: 13px; line-height: 1.9; }
+  .notes li b { color: #E6EDF3; }
+
+  /* ============ 连接页 ============ */
+  .connect { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 30px; }
+  .connect h3 { font-size: 30px; margin: 0 0 6px; font-weight: 800; letter-spacing: 1px; }
+  .connect .srv { font-size: 12.5px; color: #6E7681; font-family: ui-monospace, Consolas, monospace; }
+  .dev-card { margin-top: 26px; width: 520px; max-width: 88%; display: flex; align-items: center; gap: 12px;
+    background: #131a23; border: 1px solid rgba(255,255,255,.10); border-radius: 14px; padding: 12px 16px; position: relative; }
+  .dev-card + .dev-card { margin-top: 10px; }
+  .dev-card.selected { border-color: #388BFD; box-shadow: 0 0 0 2px rgba(56,139,253,.25); }
+  .dev-card .dot { width: 9px; height: 9px; border-radius: 50%; background: #3FB950; box-shadow: 0 0 10px rgba(63,185,80,.8); }
+  .dev-card .nm { font-size: 14.5px; font-weight: 600; flex: 1; }
+  .dev-card .st { font-size: 11.5px; color: #3FB950; }
+  .dev-card .go { font-size: 12px; color: #79c0ff; border: 1px solid rgba(88,166,255,.4); padding: 5px 12px; border-radius: 999px; }
+  .or-line { width: 520px; max-width: 88%; display: flex; align-items: center; gap: 12px; color: #484F58; font-size: 12px; margin: 20px 0 16px; }
+  .or-line::before, .or-line::after { content: ""; flex: 1; height: 1px; background: rgba(255,255,255,.08); }
+  .code-box { width: 520px; max-width: 88%; height: 68px; border-radius: 14px; border: 1px solid rgba(255,255,255,.14);
+    background: #0c1118; display: flex; align-items: center; justify-content: center; gap: 12px;
+    font-size: 30px; font-weight: 700; letter-spacing: 8px; color: #6E7681; }
+  .code-box .ph { font-size: 17px; letter-spacing: 1px; font-weight: 500; color: #484F58; }
+  .btn-primary { width: 520px; max-width: 88%; height: 54px; margin-top: 16px; border-radius: 14px; border: none;
+    background: linear-gradient(180deg, #388BFD, #1F6FEB); color: #fff; font-size: 16px; font-weight: 700;
+    box-shadow: 0 10px 24px rgba(31,111,235,.35); display: flex; align-items: center; justify-content: center; }
+  .conn-status { margin-top: 14px; font-size: 12.5px; color: #8B949E; }
+
+  /* ============ 桌面模拟 ============ */
+  .desk { position: absolute; inset: 0; background:
+      radial-gradient(120% 90% at 18% 8%, #1d3d60 0%, #0d1b2b 50%, #060c13 100%); overflow: hidden; }
+  .desk .win { position: absolute; left: 7%; top: 14%; width: 58%; height: 62%; background: #101720;
+    border: 1px solid rgba(255,255,255,.10); border-radius: 10px; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.55); }
+  .win .bar { height: 32px; background: #18212c; display: flex; align-items: center; gap: 7px; padding: 0 12px; }
+  .win .bar i { width: 10px; height: 10px; border-radius: 50%; display: block; }
+  .win .bar .r { background: #ff5f57; } .win .bar .y { background: #febc2e; } .win .bar .g { background: #28c840; }
+  .win .bar .ttl { margin-left: 8px; font-size: 11.5px; color: #9fb0c2; }
+  .win .body { padding: 16px 18px; font: 12px/1.85 ui-monospace, Consolas, monospace; color: #8fa6bb; white-space: pre-line; }
+  .win .body b { color: #cfe0f0; font-weight: 600; }
+  .win2 { position: absolute; right: 6%; top: 22%; width: 26%; height: 42%; background: #0f151d;
+    border: 1px solid rgba(255,255,255,.09); border-radius: 10px; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.5); }
+  .win2 .bar { height: 28px; background: #18212c; }
+  .win2 .body { padding: 12px; }
+  .win2 .row { height: 8px; border-radius: 4px; background: rgba(255,255,255,.08); margin-bottom: 9px; }
+  .win2 .row.w1 { width: 78%; } .win2 .row.w2 { width: 52%; } .win2 .row.w3 { width: 88%; background: rgba(88,166,255,.25); }
+  .taskbar { position: absolute; left: 0; right: 0; bottom: 0; height: 44px; background: rgba(7,11,17,.82);
+    border-top: 1px solid rgba(255,255,255,.08); display: flex; align-items: center; gap: 10px; padding: 0 14px; }
+  .taskbar .logo { width: 22px; height: 22px; border-radius: 6px; background: linear-gradient(135deg,#388BFD,#1F6FEB); }
+  .taskbar .ti { width: 22px; height: 22px; border-radius: 6px; background: rgba(255,255,255,.10); }
+  .taskbar .clock { margin-left: auto; font-size: 11.5px; color: #8fa6bb; font-family: ui-monospace, Consolas, monospace; }
+
+  /* ============ 状态胶囊 ============ */
+  .pill { position: absolute; left: 16px; top: 14px; z-index: 5; display: flex; align-items: center; gap: 10px;
+    background: rgba(8,12,18,.72); border: 1px solid rgba(255,255,255,.10); backdrop-filter: blur(14px);
+    border-radius: 999px; padding: 8px 14px; font-size: 12px; color: #c9d6e3; }
+  .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: #3FB950; box-shadow: 0 0 10px rgba(63,185,80,.8); }
+  .pill b { color: #F0F6FC; font-weight: 600; }
+  .pill .sep { width: 1px; height: 12px; background: rgba(255,255,255,.16); }
+  .pill .mono { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; color: #9fb3c8; }
+  .pill .fps { color: #3FB950; font-weight: 700; font-family: ui-monospace, Consolas, monospace; }
+  .pill .gmode { color: #d2a8ff; font-weight: 700; }
+
+  /* ============ 悬浮按钮 / 手势提示 ============ */
+  .fab { position: absolute; right: 18px; bottom: 18px; z-index: 5; width: 56px; height: 56px; border-radius: 50%;
+    background: linear-gradient(180deg, #388BFD, #1F6FEB); display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 10px 26px rgba(31,111,235,.45), inset 0 0 0 1px rgba(255,255,255,.18); }
+  .fab .grid { display: grid; grid-template-columns: repeat(2, 6px); gap: 6px; }
+  .fab .grid i { width: 6px; height: 6px; display: block; background: #fff; border-radius: 2px; }
+  .gesture-tip { position: absolute; left: 16px; bottom: 16px; z-index: 5; display: flex; align-items: center; gap: 10px;
+    background: rgba(8,12,18,.72); border: 1px solid rgba(255,255,255,.10); backdrop-filter: blur(14px);
+    border-radius: 999px; padding: 8px 14px; font-size: 12px; color: #b5c2cf; }
+  .gesture-tip .x { width: 18px; height: 18px; border-radius: 50%; background: rgba(255,255,255,.08); display: flex;
+    align-items: center; justify-content: center; font-size: 11px; color: #8B949E; }
+  .cursor-dot { position: absolute; width: 16px; height: 16px; border-radius: 50%; border: 2px solid #fff;
+    background: rgba(88,166,255,.55); box-shadow: 0 0 12px rgba(88,166,255,.8); }
+
+  /* ============ 底部工具栏 ============ */
+  .dim { position: absolute; inset: 0; background: rgba(3,6,10,.28); }
+  .toolbar { position: absolute; left: 14px; right: 14px; bottom: 14px; z-index: 6;
+    background: rgba(15,21,29,.95); border: 1px solid rgba(255,255,255,.10); border-radius: 18px;
+    padding: 10px 14px 14px; backdrop-filter: blur(18px); box-shadow: 0 24px 60px rgba(0,0,0,.55); }
+  .toolbar .head { display: flex; align-items: center; gap: 10px; padding: 2px 4px 10px; }
+  .toolbar .head .dot { width: 8px; height: 8px; border-radius: 50%; background: #3FB950; }
+  .toolbar .head .nm { font-size: 13px; font-weight: 700; color: #F0F6FC; }
+  .toolbar .head .meta { margin-left: auto; font-size: 11.5px; color: #8B949E; font-family: ui-monospace, Consolas, monospace; }
+  .toolbar .head .collapse { width: 26px; height: 26px; border-radius: 8px; background: rgba(255,255,255,.06);
+    display: flex; align-items: center; justify-content: center; color: #8B949E; font-size: 12px; }
+  .tb-rows { display: flex; flex-direction: column; gap: 8px; }
+  .tb-row { display: flex; align-items: stretch; gap: 6px; flex: 1; }
+  .tb-label { width: 38px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 10.5px;
+    color: #6E7681; letter-spacing: 1px; writing-mode: vertical-rl; }
+  .tb-btn { flex: 1; min-width: 0; height: 54px; border-radius: 12px; background: #1A222D;
+    border: 1px solid rgba(255,255,255,.08); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+  .tb-btn .t { font-size: 12.5px; color: #DCE7F2; font-weight: 600; }
+  .tb-btn .s { font-size: 10px; color: #7d8ea1; }
+  .tb-btn.primary { background: linear-gradient(180deg, #1F6FEB, #1A5FD0); border-color: transparent; }
+  .tb-btn.primary .t, .tb-btn.primary .s { color: #fff; }
+  .tb-btn.danger { background: #3a1d21; border-color: #6e2a31; }
+  .tb-btn.danger .t { color: #ff9b9b; }
+  .tb-btn.on { background: rgba(88,166,255,.16); border-color: #2f81f7; }
+  .tb-btn.on .t { color: #79c0ff; }
+  .tb-btn.wide { flex: 1.6; }
+
+  /* ============ 游戏模式 ============ */
+  .cap-tip { position: absolute; right: 16px; top: 14px; z-index: 5; display: flex; align-items: center; gap: 8px;
+    background: rgba(8,12,18,.75); border: 1px solid rgba(210,168,255,.35); backdrop-filter: blur(14px);
+    border-radius: 999px; padding: 8px 14px; font-size: 12px; color: #d2a8ff; }
+  .cap-tip .dot { width: 7px; height: 7px; border-radius: 50%; background: #d2a8ff; box-shadow: 0 0 8px rgba(210,168,255,.8); }
+  .gc { position: absolute; left: 0; right: 0; bottom: 10px; z-index: 6; display: flex; align-items: flex-end;
+    justify-content: space-between; padding: 0 14px; pointer-events: none; }
+  .gc-block { pointer-events: auto; background: rgba(12,17,24,.72); border: 1px solid rgba(255,255,255,.10);
+    backdrop-filter: blur(10px); border-radius: 16px; padding: 8px; display: flex; gap: 6px; align-items: flex-end; }
+  .kc { width: 46px; height: 44px; border-radius: 10px; background: #1B2430; border: 1px solid rgba(255,255,255,.12);
+    display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12.5px; color: #DCE7F2; }
+  .kc.space { width: 112px; }
+  .kc.sel { background: rgba(88,166,255,.28); border-color: #58A6FF; color: #fff; }
+  .kc.mouse { width: 64px; }
+  .kc.small { width: 40px; height: 40px; font-size: 11.5px; }
+  .col { display: flex; flex-direction: column; gap: 6px; }
+  .row { display: flex; gap: 6px; align-items: center; }
+  .center-col { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .g-tip { position: absolute; left: 50%; bottom: 118px; transform: translateX(-50%); z-index: 5; display: flex; gap: 14px;
+    background: rgba(8,12,18,.72); border: 1px solid rgba(255,255,255,.10); backdrop-filter: blur(14px);
+    border-radius: 999px; padding: 8px 16px; font-size: 12px; color: #b5c2cf; white-space: nowrap; }
+  .g-tip b { color: #E6EDF3; }
+  .g-tip .sep { width: 1px; height: 12px; background: rgba(255,255,255,.14); align-self: center; }
+
+  /* ============ 设置面板 ============ */
+  .modal { position: absolute; inset: 0; z-index: 8; background: rgba(3,6,10,.62); display: flex;
+    align-items: center; justify-content: center; }
+  .card { width: 74%; background: #10161e; border: 1px solid rgba(255,255,255,.10); border-radius: 20px;
+    padding: 18px 22px 20px; box-shadow: 0 30px 80px rgba(0,0,0,.6); }
+  .card .chead { display: flex; align-items: center; margin-bottom: 6px; }
+  .card .chead h4 { margin: 0; font-size: 16px; flex: 1; }
+  .card .chead .done { color: #58A6FF; font-size: 13.5px; font-weight: 600; }
+  .srow { margin-top: 13px; }
+  .srow .lab { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: #8B949E; margin-bottom: 7px; }
+  .srow .lab .val { color: #58A6FF; font-weight: 700; font-size: 12px; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { padding: 7px 14px; border-radius: 999px; font-size: 12.5px; color: #a9b7c6; background: #161e27;
+    border: 1px solid rgba(255,255,255,.10); }
+  .chip small { font-size: 10.5px; color: #6E7681; margin-left: 4px; }
+  .chip.sel { background: rgba(88,166,255,.16); border-color: #2f81f7; color: #79c0ff; font-weight: 700; }
+  .chip.sel small { color: #79c0ff; }
+  .slider { position: relative; height: 20px; }
+  .slider .track { position: absolute; left: 0; right: 0; top: 8px; height: 4px; border-radius: 2px; background: #232c37; }
+  .slider .fill { position: absolute; left: 0; top: 8px; height: 4px; border-radius: 2px; background: linear-gradient(90deg,#1F6FEB,#58A6FF); }
+  .slider .knob { position: absolute; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff;
+    box-shadow: 0 0 0 3px rgba(88,166,255,.35); }
+  .slider-marks { display: flex; justify-content: space-between; font-size: 10.5px; color: #6E7681; margin-top: 2px; font-family: ui-monospace, Consolas, monospace; }
+  .summary { margin-top: 12px; font-size: 11.5px; color: #8B949E; background: rgba(88,166,255,.06);
+    border: 1px solid rgba(88,166,255,.16); border-radius: 10px; padding: 8px 12px; font-family: ui-monospace, Consolas, monospace; }
+  .summary b { color: #c9d6e3; }
+  .switch { width: 42px; height: 24px; border-radius: 999px; background: #2f81f7; position: relative; flex: none; }
+  .switch::after { content: ""; position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; }
+  .switch.off { background: #2a3340; }
+  .switch.off::after { right: auto; left: 3px; }
+  .sdesc { font-size: 11px; color: #6E7681; margin-top: 6px; line-height: 1.6; }
+  .switch-row { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
+  .switch-row .t { font-size: 13px; color: #DCE7F2; }
+
+  /* ============ 键盘面板 ============ */
+  .kb { position: absolute; left: 14px; right: 14px; bottom: 14px; z-index: 8;
+    background: rgba(15,21,29,.96); border: 1px solid rgba(255,255,255,.10); border-radius: 18px;
+    padding: 14px; backdrop-filter: blur(18px); box-shadow: 0 24px 60px rgba(0,0,0,.55); }
+  .kb .inputrow { display: flex; gap: 8px; align-items: center; }
+  .kb .inp { flex: 1; height: 50px; border-radius: 12px; background: #0b1118; border: 1px solid rgba(255,255,255,.12);
+    display: flex; align-items: center; padding: 0 16px; color: #6E7681; font-size: 14px; }
+  .kb .kbtn { height: 50px; padding: 0 18px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+    font-size: 13.5px; font-weight: 700; }
+  .kb .kbtn.send { background: linear-gradient(180deg,#388BFD,#1F6FEB); color: #fff; }
+  .kb .kbtn.ghost { background: #1A222D; border: 1px solid rgba(255,255,255,.10); color: #C9D6E3; font-weight: 600; }
+  .kb .quickrow { display: flex; gap: 6px; margin-top: 10px; }
+  .kb .qk { flex: 1; height: 42px; border-radius: 10px; background: #1B2430; border: 1px solid rgba(255,255,255,.10);
+    display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: #DCE7F2; }
+  .kb .hint { margin-top: 9px; font-size: 11px; color: #6E7681; }
+
+  /* ============ 确认清单 ============ */
+  .checklist { margin-top: 54px; background: #0d1218; border: 1px solid rgba(255,255,255,.08); border-radius: 18px; padding: 22px 24px; }
+  .checklist h2 { margin: 0 0 4px; font-size: 18px; }
+  .checklist p { color: #8B949E; font-size: 12.5px; margin: 0 0 16px; }
+  .ck { display: flex; gap: 12px; align-items: flex-start; padding: 11px 0; border-top: 1px solid rgba(255,255,255,.06); }
+  .ck:first-of-type { border-top: none; }
+  .ck .box { width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid #3a4755; flex: none; margin-top: 1px; }
+  .ck .box.done { border-color: #d2a8ff; background: rgba(210,168,255,.15); position: relative; }
+  .ck .box.done::after { content: ""; position: absolute; left: 5px; top: 1px; width: 6px; height: 11px;
+    border: solid #d2a8ff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .ck .ct { font-size: 13.5px; color: #E6EDF3; line-height: 1.6; }
+  .ck .ct small { display: block; color: #8B949E; font-size: 12px; margin-top: 3px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>远控 App · 平板控制端 UI 修改稿</h1>
+  <p class="sub">
+    以下为<b>示意图</b>（不是截图），功能确认后再改 App 代码。<br>
+    标记说明：<span class="tag new">新</span> 新增功能/控件　<span class="tag mod">改</span> 现有界面改动　<span class="tag done">已实现</span> 代码已完成、只需界面提示。
+  </p>
+  <div class="toc">
+    <a href="#s1">1 连接页</a>
+    <a href="#s2">2 普通模式</a>
+    <a href="#s3">3 底部工具栏</a>
+    <a href="#s4">4 游戏模式</a>
+    <a href="#s5">5 设置面板</a>
+    <a href="#s6">6 键盘面板</a>
+    <a href="#checklist">确认清单</a>
+  </div>
+
+  <!-- ================= 1 连接页 ================= -->
+  <section class="mock" id="s1">
+    <div class="sec-head"><span class="idx">1</span><h2>连接页</h2><span class="tag mod">改</span></div>
+    <div class="tablet"><div class="screen">
+      <div class="connect">
+        <h3>控制远程设备</h3>
+        <div class="srv">wss://your-server.example.com:3000</div>
+
+        <div class="dev-card selected" style="margin-top:26px">
+          <span class="dot"></span>
+          <span class="nm">DEMO-PC</span>
+          <span class="st">在线</span>
+          <span class="go">直连</span>
+        </div>
+        <div class="dev-card">
+          <span class="dot" style="background:#6E7681;box-shadow:none"></span>
+          <span class="nm">备用主机</span>
+          <span class="st" style="color:#6E7681">离线</span>
+          <span class="go" style="color:#6E7681;border-color:rgba(255,255,255,.12)">直连</span>
+        </div>
+
+        <div class="or-line">或输入配对码</div>
+
+        <div class="code-box"><span class="ph">输入 6 位配对码</span></div>
+        <div class="btn-primary">连接</div>
+        <div class="conn-status">等待输入配对码</div>
+      </div>
+    </div></div>
+    <div class="notes"><ul>
+      <li><b>我的设备</b>改成卡片：显示设备名、在线/离线状态、一键「直连」（不用每次输配对码）。</li>
+      <li>配对码输入框和连接按钮加大，适合平板横屏手指点。</li>
+      <li>下方保留状态文字（等待输入 / 连接中 / 配对成功 / 失败原因）。</li>
+    </ul></div>
+  </section>
+
+  <!-- ================= 2 普通模式 ================= -->
+  <section class="mock" id="s2">
+    <div class="sec-head"><span class="idx">2</span><h2>控制页 · 普通模式（桌面）</h2><span class="tag mod">改</span></div>
+    <div class="tablet"><div class="screen">
+      <div class="desk">
+        <div class="win">
+          <div class="bar"><i class="r"></i><i class="y"></i><i class="g"></i><span class="ttl">远程桌面（示意）</span></div>
+          <div class="body"><b>实际运行时这里显示电脑画面</b>
+· 轻点 = 左键，长按 = 右键
+· 拖动 = 移动 / 拖拽，双指 = 滚轮
+· 右下角圆形按钮打开工具栏</div>
+        </div>
+        <div class="win2">
+          <div class="bar"></div>
+          <div class="body"><div class="row w1"></div><div class="row w2"></div><div class="row w3"></div><div class="row w1"></div><div class="row w2"></div></div>
+        </div>
+        <div class="taskbar"><span class="logo"></span><span class="ti"></span><span class="ti"></span><span class="ti"></span><span class="clock">14:32</span></div>
+      </div>
+
+      <!-- 状态胶囊 -->
+      <div class="pill">
+        <span class="dot"></span><b>DEMO-PC</b>
+        <span class="sep"></span><span class="mono">1920×1080 · 16:9</span>
+        <span class="sep"></span><span class="fps">FPS 30</span>
+        <span class="mono">· 5.6 Mbps</span>
+      </div>
+
+      <!-- 手势提示（可关闭） -->
+      <div class="gesture-tip">
+        <span><b>轻点</b> 左键</span><span>·</span><span><b>长按</b> 右键</span><span>·</span><span><b>拖动</b> 移动</span><span>·</span><span><b>双指</b> 滚轮</span>
+        <span class="x">×</span>
+      </div>
+
+      <!-- 光标点 -->
+      <div class="cursor-dot" style="left:56%;top:52%"></div>
+      <!-- 悬浮按钮 -->
+      <div class="fab"><span class="grid"><i></i><i></i><i></i><i></i></span></div>
+    </div></div>
+    <div class="notes"><ul>
+      <li><span class="tag new">新</span> 左上角<b>状态胶囊</b>：设备名 · 实时分辨率 · 实时 FPS · 当前码率（放在画面角落，不挡操作，点一下可收起）。</li>
+      <li><span class="tag new">新</span> 左下角<b>手势提示条</b>：告诉用户怎么点/拖/滚轮，点 × 关闭后不再显示。</li>
+      <li>右下角圆形按钮打开底部工具栏（原功能保留）。</li>
+    </ul></div>
+  </section>
+
+  <!-- ================= 3 底部工具栏 ================= -->
+  <section class="mock" id="s3">
+    <div class="sec-head"><span class="idx">3</span><h2>底部工具栏（展开）</h2><span class="tag mod">改</span></div>
+    <div class="tablet"><div class="screen">
+      <div class="desk">
+        <div class="win">
+          <div class="bar"><i class="r"></i><i class="y"></i><i class="g"></i><span class="ttl">远程桌面（示意）</span></div>
+          <div class="body"><b>点右下角圆形按钮前：画面最大化</b>
+展开后底部出现两行分组大按钮</div>
+        </div>
+        <div class="win2"><div class="bar"></div><div class="body"><div class="row w1"></div><div class="row w2"></div><div class="row w3"></div></div></div>
+        <div class="taskbar"><span class="logo"></span><span class="ti"></span><span class="ti"></span><span class="ti"></span><span class="clock">14:32</span></div>
+      </div>
+      <div class="dim"></div>
+      <div class="pill">
+        <span class="dot"></span><b>DEMO-PC</b>
+        <span class="sep"></span><span class="mono">1920×1080</span>
+        <span class="sep"></span><span class="fps">FPS 30</span>
+      </div>
+
+      <div class="toolbar">
+        <div class="head">
+          <span class="dot"></span><span class="nm">DEMO-PC</span>
+          <span class="meta">1920×1080 · 30fps · 5.6Mbps · 延迟 --ms</span>
+          <span class="collapse">▾</span>
+        </div>
+        <div class="tb-rows">
+          <div class="tb-row">
+            <div class="tb-btn primary"><span class="t">键盘</span><span class="s">打开键盘面板</span></div>
+            <div class="tb-btn"><span class="t">Esc</span><span class="s">退出/取消</span></div>
+            <div class="tb-btn"><span class="t">Enter</span><span class="s">确认</span></div>
+            <div class="tb-btn on"><span class="t">Ctrl</span><span class="s">按下/松开</span></div>
+            <div class="tb-btn"><span class="t">Alt</span><span class="s">按下/松开</span></div>
+            <div class="tb-btn"><span class="t">右键</span><span class="s">单击右键</span></div>
+            <div class="tb-btn"><span class="t">滚轮 ↑</span><span class="s">向上</span></div>
+            <div class="tb-btn"><span class="t">滚轮 ↓</span><span class="s">向下</span></div>
+          </div>
+          <div class="tb-row">
+            <div class="tb-btn"><span class="t">返回</span><span class="s">Android 返回</span></div>
+            <div class="tb-btn"><span class="t">主页</span><span class="s">Win 桌面</span></div>
+            <div class="tb-btn"><span class="t">多任务</span><span class="s">Alt+Tab</span></div>
+            <div class="tb-btn wide"><span class="t">链接设备</span><span class="s">永久链接</span></div>
+            <div class="tb-btn"><span class="t">设置</span><span class="s">画质/游戏</span></div>
+            <div class="tb-btn danger"><span class="t">断开连接</span><span class="s">结束会话</span></div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+    <div class="notes"><ul>
+      <li><span class="tag mod">改</span> 把原来挤成一排的 14 个小图标按钮改成<b>两行分组大按钮</b>（输入 / 鼠标 / 系统 / 会话），平板横屏更好按、不再需要左右滑动找按钮。</li>
+      <li>原工具栏所有按钮全部保留：键盘、Esc、Enter、Ctrl、Alt、右键、滚轮↑、滚轮↓、返回、主页、多任务、链接设备、设置、断开连接。</li>
+      <li>状态行增加延迟/码率显示（配合画面状态胶囊）。</li>
+    </ul></div>
+  </section>
+
+  <!-- ================= 4 游戏模式 ================= -->
+  <section class="mock" id="s4">
+    <div class="sec-head"><span class="idx">4</span><h2>控制页 · 游戏模式</h2><span class="tag mod">改</span></div>
+    <div class="tablet"><div class="screen">
+      <div class="desk">
+        <div class="win">
+          <div class="bar"><i class="r"></i><i class="y"></i><i class="g"></i><span class="ttl">游戏画面（示意）</span></div>
+          <div class="body"><b>游戏模式（示意）</b>
+· 手指按下 = 左键按下（开火零延迟）
+· 拖动 = 视角 / 移动
+· 双指 = 滚轮（自动撤销左键）
+· 右键用下方「右键」键 / 外接鼠标右键</div>
+        </div>
+        <div class="taskbar"><span class="logo"></span><span class="ti"></span><span class="ti"></span><span class="ti"></span><span class="clock">14:32</span></div>
+      </div>
+
+      <div class="pill">
+        <span class="dot"></span><b>DEMO-PC</b>
+        <span class="sep"></span><span class="gmode">游戏模式</span>
+        <span class="sep"></span><span class="mono">1920×1080</span>
+        <span class="sep"></span><span class="fps">FPS 30</span>
+        <span class="mono">· 5.6 Mbps</span>
+      </div>
+      <div class="cap-tip"><span class="dot"></span>鼠标已捕获 · 按 Esc 或打开面板释放</div>
+
+      <div class="g-tip">
+        <span><b>按下</b> = 左键</span><span class="sep"></span>
+        <span><b>拖动</b> = 视角</span><span class="sep"></span>
+        <span><b>双指</b> = 滚轮</span>
+      </div>
+
+      <div class="gc">
+        <!-- 左：WASD -->
+        <div class="gc-block">
+          <div class="center-col">
+            <div class="row"><div class="kc">W</div></div>
+            <div class="row"><div class="kc">A</div><div class="kc">S</div><div class="kc">D</div></div>
+          </div>
+        </div>
+        <!-- 中：动作键 -->
+        <div class="gc-block">
+          <div class="col">
+            <div class="row"><div class="kc">Shift</div><div class="kc space">空格</div><div class="kc">Ctrl</div></div>
+            <div class="row"><div class="kc">Q</div><div class="kc">E</div><div class="kc">R</div><div class="kc">F</div></div>
+          </div>
+        </div>
+        <!-- 右：鼠标 + 数字/功能 -->
+        <div class="gc-block">
+          <div class="col">
+            <div class="row"><div class="kc mouse">左键</div><div class="kc mouse">右键</div></div>
+            <div class="row"><div class="kc small">1</div><div class="kc small">2</div><div class="kc small">3</div><div class="kc small">4</div><div class="kc small">Esc</div><div class="kc small">Tab</div></div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+    <div class="notes"><ul>
+      <li><span class="tag mod">改</span> 虚拟按键重排成三个区块（左手 WASD / 中间动作键 / 右手鼠标+数字功能键），并新增 <b>Tab</b> 键；按键可按住持续、松开停止。</li>
+      <li><span class="tag done">已实现</span> 按下即左键（开火零延迟）、拖动转视角、双指滚轮、松开即停。</li>
+      <li><span class="tag done">已实现</span> 外接鼠标游戏模式<b>指针捕获</b>：右上角提示「鼠标已捕获」，不受平板屏幕边缘限制；打开工具栏/设置/键盘面板或断开会自动释放。</li>
+      <li>中间提示条说明当前手势含义，几秒后淡出或点 × 不再提示。</li>
+    </ul></div>
+  </section>
+
+  <!-- ================= 5 设置面板 ================= -->
+  <section class="mock" id="s5">
+    <div class="sec-head"><span class="idx">5</span><h2>设置面板</h2><span class="tag mod">改</span> <span class="tag new">新增 3 项</span></div>
+    <div class="tablet"><div class="screen">
+      <div class="desk">
+        <div class="win"><div class="bar"><i class="r"></i><i class="y"></i><i class="g"></i><span class="ttl">远程桌面（示意）</span></div><div class="body"><b>设置以居中卡片弹出</b></div></div>
+        <div class="taskbar"><span class="logo"></span><span class="ti"></span><span class="ti"></span><span class="ti"></span><span class="clock">14:32</span></div>
+      </div>
+      <div class="modal">
+        <div class="card">
+          <div class="chead"><h4>画面与输入设置</h4><span class="done">完成</span></div>
+
+          <div class="srow">
+            <div class="lab"><span>清晰度</span><span class="val">高清 1920</span></div>
+            <div class="chips">
+              <span class="chip">流畅 <small>1280</small></span>
+              <span class="chip">标清 <small>1600</small></span>
+              <span class="chip sel">高清 <small>1920</small></span>
+              <span class="chip">超清 <small>2560</small></span>
+              <span class="chip">原画 <small>3840</small></span>
+            </div>
+          </div>
+
+          <div class="srow">
+            <div class="lab"><span>帧率 <span class="tag new">改</span></span><span class="val">30 帧/秒</span></div>
+            <div class="slider">
+              <div class="track"></div><div class="fill" style="width:50%"></div><div class="knob" style="left:calc(50% - 7px)"></div>
+            </div>
+            <div class="slider-marks"><span>1</span><span>30 推荐</span><span>60</span></div>
+          </div>
+
+          <div class="summary">当前：<b>1920 × 1080 · 30fps · 码率上限 5.5 Mbps</b>（服务器 200M 峰值，带宽充足）</div>
+
+          <div class="srow">
+            <div class="lab"><span>码率上限 <span class="tag new">新</span></span><span class="val">清晰 6M</span></div>
+            <div class="chips">
+              <span class="chip">均衡 <small>3M</small></span>
+              <span class="chip sel">清晰 <small>6M</small></span>
+              <span class="chip">极清 <small>10M</small></span>
+              <span class="chip">原画级 <small>15M</small></span>
+            </div>
+            <div class="sdesc">4K 原画建议选 10M~15M；1080p 选 6M 就够清晰。不限流量，不额外收费。</div>
+          </div>
+
+          <div class="srow">
+            <div class="lab"><span>鼠标灵敏度（游戏模式） <span class="tag new">新</span></span><span class="val">1.5x</span></div>
+            <div class="slider">
+              <div class="track"></div><div class="fill" style="width:40%"></div><div class="knob" style="left:calc(40% - 7px)"></div>
+            </div>
+            <div class="slider-marks"><span>0.5x</span><span>1.5x</span><span>3.0x</span></div>
+          </div>
+
+          <div class="switch-row">
+            <div>
+              <div class="t">游戏模式（按住持续、松开停止）</div>
+              <div class="sdesc">按下=左键零延迟，拖动=视角；显示虚拟按键；外接鼠标自动捕获无限转动</div>
+            </div>
+            <div class="switch"></div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+    <div class="notes"><ul>
+      <li><span class="tag mod">改</span> 从底部条改成<b>居中卡片</b>，更清楚；实时显示当前摘要（分辨率 · 帧率 · 码率）。</li>
+      <li><span class="tag new">新</span> 帧率滑块上限 <b>30 → 60</b>（标出 30 推荐；60 对平板解码要求更高）。</li>
+      <li><span class="tag new">新</span> <b>码率上限</b>四档（3M / 6M / 10M / 15M）——对应被控端 `config.bitrate`，4K 原画可拉到 10~15M。</li>
+      <li><span class="tag new">新</span> <b>鼠标灵敏度</b>滑块（0.5x ~ 3.0x），游戏模式生效。</li>
+      <li>游戏模式开关与说明保留，措辞更新为现在的真实行为。</li>
+    </ul></div>
+  </section>
+
+  <!-- ================= 6 键盘面板 ================= -->
+  <section class="mock" id="s6">
+    <div class="sec-head"><span class="idx">6</span><h2>键盘面板（打字）</h2><span class="tag mod">改</span></div>
+    <div class="tablet"><div class="screen">
+      <div class="desk">
+        <div class="win"><div class="bar"><i class="r"></i><i class="y"></i><i class="g"></i><span class="ttl">远程桌面（示意）</span></div><div class="body"><b>打字时从底部弹出键盘面板</b></div></div>
+        <div class="taskbar"><span class="logo"></span><span class="ti"></span><span class="ti"></span><span class="ti"></span><span class="clock">14:32</span></div>
+      </div>
+      <div class="pill">
+        <span class="dot"></span><b>DEMO-PC</b><span class="sep"></span><span class="mono">1920×1080</span><span class="sep"></span><span class="fps">FPS 30</span>
+      </div>
+      <div class="kb">
+        <div class="inputrow">
+          <div class="inp">输入要发送的文字…（支持中文输入法）</div>
+          <div class="kbtn send">发送</div>
+          <div class="kbtn ghost">清空</div>
+          <div class="kbtn ghost">收起</div>
+        </div>
+        <div class="quickrow">
+          <div class="qk">Esc</div><div class="qk">Tab</div><div class="qk">Enter</div><div class="qk">退格</div>
+          <div class="qk">Ctrl</div><div class="qk">Alt</div><div class="qk">↑</div><div class="qk">↓</div><div class="qk">←</div><div class="qk">→</div>
+        </div>
+        <div class="hint">打开本面板时自动切回打字模式（文字按输入法发送，支持中文）；收起后如果开着游戏模式，自动回到游戏虚拟按键。</div>
+      </div>
+    </div></div>
+    <div class="notes"><ul>
+      <li><span class="tag mod">改</span> 从「只有一个输入框 + 关闭」升级为：输入框 + <b>发送 / 清空 / 收起</b> + 常用快捷按键行（Esc、Tab、Enter、退格、Ctrl、Alt、方向键）。</li>
+      <li>保持原逻辑：面板打开时用输入法文字输入（支持中文），游戏虚拟按键自动让位；收起后恢复。</li>
+    </ul></div>
+  </section>
+
+  <!-- ================= 确认清单 ================= -->
+  <section class="checklist" id="checklist">
+    <h2>请逐项确认（回复编号即可，例如「1,2,4,5 要，6 不要，7 改一下」）</h2>
+    <p>紫色勾选 = 代码已完成、你只需知道；其余是你决定要不要做的改动。</p>
+
+    <div class="ck"><span class="box"></span><div class="ct">1. 沉浸全屏：进入控制页后隐藏 Android 状态栏/导航栏，画面铺满平板<small>需要的话我加；退出用悬浮按钮断开或返回连接页</small></div></div>
+    <div class="ck"><span class="box"></span><div class="ct">2. 顶部状态胶囊：设备名 · 分辨率 · 实时 FPS · 码率（可收起）<small>当前已有 FPS 文字在工具栏里，改成常驻左上角小胶囊</small></div></div>
+    <div class="ck"><span class="box"></span><div class="ct">3. 底部工具栏改版：两行分组大按钮，保留全部 14 个原按钮<small>键盘、Esc、Enter、Ctrl、Alt、右键、滚轮↑↓、返回、主页、多任务、链接设备、设置、断开连接</small></div></div>
+    <div class="ck"><span class="box"></span><div class="ct">4. 连接页改版：我的设备卡片（在线状态 + 一键直连）+ 配对码框 + 状态提示</div></div>
+    <div class="ck"><span class="box"></span><div class="ct">5. 设置面板改版：居中卡片 + 当前档位摘要（分辨率 · 帧率 · 码率）</div></div>
+    <div class="ck"><span class="box"></span><div class="ct">6. 帧率上限 30 → 60（滑块标注 30 推荐 / 60 高性能）</div></div>
+    <div class="ck"><span class="box"></span><div class="ct">7. 码率档位：均衡 3M / 清晰 6M / 极清 10M / 原画级 15M</div></div>
+    <div class="ck"><span class="box"></span><div class="ct">8. 鼠标灵敏度滑块（0.5x ~ 3.0x，游戏模式）</div></div>
+    <div class="ck"><span class="box"></span><div class="ct">9. 游戏模式虚拟按键：三区块布局 + 新增 Tab 键 + 手势提示条（可关闭）</div></div>
+    <div class="ck"><span class="box"></span><div class="ct">10. 键盘面板升级：发送 / 清空 / 收起 + 快捷按键行（Esc/Tab/Enter/退格/Ctrl/Alt/方向键）</div></div>
+    <div class="ck"><span class="box done"></span><div class="ct">已实现：外接鼠标指针捕获（游戏模式，不受屏幕边缘限制，右上角提示）</div></div>
+    <div class="ck"><span class="box done"></span><div class="ct">已实现：游戏模式按下即左键（零延迟开火）、松开抬起、双指滚轮撤销左键；输入节流全部 16ms；日志异步写盘</div></div>
+    <div class="ck"><span class="box done"></span><div class="ct">已实现：被控端 ddagrab 抓屏（4K→1080p 30fps）、码率上限 6000kbps、异步日志</div></div>
+  </section>
+</div>
+</body>
+</html>

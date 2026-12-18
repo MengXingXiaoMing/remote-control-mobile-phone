@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>远控 App · UI 美化稿 V2（待确认）</title>
+<style>
+  :root {
+    --bg: #05080e;
+    --surface: rgba(17, 25, 39, 0.82);
+    --surface-2: rgba(24, 34, 52, 0.9);
+    --line: rgba(255, 255, 255, 0.08);
+    --line-strong: rgba(255, 255, 255, 0.14);
+    --text: #EEF4FF;
+    --text-2: #93A4BC;
+    --text-3: #5B6B82;
+    --blue: #4D9EFF;
+    --cyan: #56C8FF;
+    --indigo: #5B7CFF;
+    --purple: #B88CFF;
+    --green: #34D399;
+    --amber: #FBBF24;
+    --red: #F87171;
+    --radius: 20px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; color: var(--text); -webkit-font-smoothing: antialiased;
+    font-family: -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+    background:
+      radial-gradient(1100px 700px at 12% -8%, #12233f 0%, transparent 60%),
+      radial-gradient(900px 600px at 92% 4%, #1b1640 0%, transparent 55%),
+      var(--bg);
+    min-height: 100vh;
+  }
+  .ic { width: 18px; height: 18px; flex: none; }
+  .ic.sm { width: 15px; height: 15px; }
+  .ic.lg { width: 22px; height: 22px; }
+
+  .page { max-width: 1280px; margin: 0 auto; padding: 34px 22px 90px; }
+
+  /* ---------- 头部 ---------- */
+  .hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+  .hero h1 {
+    margin: 0; font-size: 30px; letter-spacing: .5px; font-weight: 800;
+    background: linear-gradient(90deg, #FFFFFF 20%, #8CC8FF 70%, #B9A4FF 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .hero p { margin: 10px 0 0; color: var(--text-2); font-size: 13.5px; line-height: 1.8; }
+  .hero .badge {
+    display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px;
+    background: rgba(77, 158, 255, .10); border: 1px solid rgba(77, 158, 255, .35); color: #9CCBFF;
+    font-size: 12.5px; font-weight: 600; white-space: nowrap;
+  }
+  .badge .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--blue); box-shadow: 0 0 10px var(--blue); }
+
+  /* 设计语言条 */
+  .tokens { display: flex; flex-wrap: wrap; gap: 10px; margin: 22px 0 4px; }
+  .token {
+    display: flex; align-items: center; gap: 9px; padding: 8px 13px; border-radius: 12px;
+    background: rgba(17, 25, 39, .6); border: 1px solid var(--line); font-size: 12px; color: var(--text-2);
+  }
+  .sw { width: 14px; height: 14px; border-radius: 5px; flex: none; }
+
+  .toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 6px; }
+  .toc a {
+    color: #A9C8F5; text-decoration: none; font-size: 12.5px; padding: 7px 13px; border-radius: 999px;
+    background: rgba(77, 158, 255, .07); border: 1px solid rgba(77, 158, 255, .22);
+  }
+  .toc a:hover { background: rgba(77, 158, 255, .16); }
+
+  /* ---------- 每个 Mock 区块 ---------- */
+  .mock { margin-top: 52px; }
+  .sec-head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+  .sec-head .num {
+    width: 28px; height: 28px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 800; color: #B7D6FF;
+    background: linear-gradient(145deg, rgba(77,158,255,.28), rgba(91,124,255,.14));
+    border: 1px solid rgba(77, 158, 255, .35);
+  }
+  .sec-head h2 { margin: 0; font-size: 19px; font-weight: 800; letter-spacing: .3px; }
+  .sec-head .sub { color: var(--text-3); font-size: 12px; margin-left: 4px; }
+  .tag { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 999px; letter-spacing: .4px; }
+  .tag.new { color: #7EE7B8; background: rgba(52, 211, 153, .12); border: 1px solid rgba(52, 211, 153, .35); }
+  .tag.mod { color: #9CCBFF; background: rgba(77, 158, 255, .12); border: 1px solid rgba(77, 158, 255, .35); }
+  .tag.done { color: #D3B8FF; background: rgba(184, 140, 255, .12); border: 1px solid rgba(184, 140, 255, .35); }
+
+  /* ---------- 平板外框 ---------- */
+  .tablet {
+    position: relative; width: 100%; aspect-ratio: 16 / 10; margin-top: 16px; padding: 12px;
+    border-radius: 30px;
+    background: linear-gradient(150deg, #232b38 0%, #0a0e15 55%, #05070b 100%);
+    box-shadow:
+      0 40px 90px rgba(0, 0, 0, .65),
+      0 2px 0 rgba(255, 255, 255, .06) inset,
+      0 0 0 1px rgba(255, 255, 255, .07);
+  }
+  .tablet::before {
+    content: ""; position: absolute; top: 50%; left: 5px; width: 3px; height: 3px; border-radius: 50%;
+    background: rgba(255, 255, 255, .18); transform: translateY(-50%);
+  }
+  .screen {
+    position: relative; width: 100%; height: 100%; border-radius: 18px; overflow: hidden;
+    background: #070C13; display: flex; flex-direction: column;
+  }
+  .screen::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: 18px;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06);
+  }
+
+  /* ---------- 备注 ---------- */
+  .notes {
+    margin-top: 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px;
+  }
+  .note {
+    display: flex; gap: 10px; align-items: flex-start; padding: 11px 14px; border-radius: 12px;
+    background: rgba(15, 22, 34, .72); border: 1px solid var(--line);
+  }
+  .note .ic { color: var(--blue); margin-top: 2px; }
+  .note span { font-size: 12.5px; color: var(--text-2); line-height: 1.65; }
+  .note b { color: var(--text); font-weight: 600; }
+
+  /* ============================================================
+     通用：桌面模拟
+  ============================================================ */
+  .desk { position: absolute; inset: 0; overflow: hidden;
+    background:
+      radial-gradient(90% 80% at 18% 6%, #24507d 0%, #10233a 48%, #070d15 100%);
+  }
+  .desk::before {
+    content: ""; position: absolute; inset: 0; opacity: .35;
+    background-image: linear-gradient(rgba(255,255,255,.04) 1px, transparent 1px),
+                      linear-gradient(90deg, rgba(255,255,255,.04) 1px, transparent 1px);
+    background-size: 46px 46px;
+  }
+  .dwin {
+    position: absolute; left: 6.5%; top: 13%; width: 57%; height: 63%; border-radius: 14px; overflow: hidden;
+    background: #0D141E; border: 1px solid rgba(255, 255, 255, .10);
+    box-shadow: 0 28px 70px rgba(0, 0, 0, .55);
+  }
+  .dwin .bar { height: 34px; background: #141D29; display: flex; align-items: center; gap: 7px; padding: 0 13px; }
+  .dwin .bar i { width: 10px; height: 10px; border-radius: 50%; display: block; }
+  .dwin .bar .r { background: #ff5f57; } .dwin .bar .y { background: #febc2e; } .dwin .bar .g { background: #28c840; }
+  .dwin .bar .ttl { margin-left: 8px; font-size: 11.5px; color: #8FA3BA; }
+  .dwin .body { padding: 18px 20px; font: 12.5px/1.95 ui-monospace, Consolas, monospace; color: #93A9C0; white-space: pre-line; }
+  .dwin .body b { color: #DCE9F8; font-weight: 600; }
+  .dwin2 {
+    position: absolute; right: 6%; top: 20%; width: 27%; height: 44%; border-radius: 14px; overflow: hidden;
+    background: #0D141E; border: 1px solid rgba(255, 255, 255, .09);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .5);
+  }
+  .dwin2 .bar { height: 30px; background: #141D29; }
+  .dwin2 .body { padding: 14px; }
+  .dwin2 .ln { height: 9px; border-radius: 5px; background: rgba(255, 255, 255, .07); margin-bottom: 10px; }
+  .dwin2 .ln.a { width: 76%; } .dwin2 .ln.b { width: 52%; } .dwin2 .ln.c { width: 88%; background: rgba(77, 158, 255, .3); }
+  .dtask {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 46px; padding: 0 16px;
+    background: rgba(7, 11, 18, .78); border-top: 1px solid rgba(255, 255, 255, .07);
+    display: flex; align-items: center; gap: 10px; backdrop-filter: blur(12px);
+  }
+  .dtask .logo { width: 24px; height: 24px; border-radius: 8px; background: linear-gradient(135deg, #56C8FF, #5B7CFF); }
+  .dtask .ti { width: 22px; height: 22px; border-radius: 7px; background: rgba(255, 255, 255, .10); }
+  .dtask .clock { margin-left: auto; font-size: 11.5px; color: #8FA3BA; font-family: ui-monospace, Consolas, monospace; }
+
+  /* 顶部状态胶囊 */
+  .pill {
+    position: absolute; left: 16px; top: 14px; z-index: 6; display: flex; align-items: center; gap: 10px;
+    padding: 9px 16px; border-radius: 999px; font-size: 12px; color: #C6D4E6;
+    background: rgba(9, 14, 22, .66); border: 1px solid rgba(255, 255, 255, .10);
+    backdrop-filter: blur(16px); box-shadow: 0 8px 24px rgba(0, 0, 0, .35);
+  }
+  .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px var(--green); }
+  .pill b { color: var(--text); font-weight: 600; }
+  .pill .sep { width: 1px; height: 12px; background: rgba(255, 255, 255, .16); }
+  .pill .mono { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; color: #9FB4CC; }
+  .pill .fps { color: var(--green); font-weight: 700; font-family: ui-monospace, Consolas, monospace; }
+  .pill .gm { color: #D3B8FF; font-weight: 700; }
+
+  /* 悬浮按钮 */
+  .fab {
+    position: absolute; right: 20px; bottom: 20px; z-index: 7; width: 58px; height: 58px; border-radius: 50%;
+    background: linear-gradient(150deg, #6BCBFF, #4D7CFF 60%, #5B5CFF);
+    display: flex; align-items: center; justify-content: center; color: #fff;
+    box-shadow: 0 12px 30px rgba(77, 124, 255, .5), 0 0 0 1px rgba(255, 255, 255, .25) inset;
+  }
+  .fab svg { width: 24px; height: 24px; }
+
+  /* 手势提示 */
+  .g-tip {
+    position: absolute; left: 16px; bottom: 16px; z-index: 6; display: flex; align-items: center; gap: 10px;
+    padding: 9px 8px 9px 16px; border-radius: 999px; font-size: 12px; color: #B4C3D6;
+    background: rgba(9, 14, 22, .66); border: 1px solid rgba(255, 255, 255, .10); backdrop-filter: blur(16px);
+  }
+  .g-tip b { color: var(--text); font-weight: 600; }
+  .g-tip .x { width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    background: rgba(255, 255, 255, .08); color: #8FA3BA; }
+
+  /* 光标点 */
+  .cursor { position: absolute; width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid #fff;
+    background: rgba(86, 200, 255, .55); box-shadow: 0 0 16px rgba(86, 200, 255, .9); }
+
+  /* ============================================================
+     1 首页（横屏双栏）
+  ============================================================ */
+  .home { position: absolute; inset: 0; display: flex; }
+  .home-left {
+    width: 38%; padding: 40px 38px 30px; display: flex; flex-direction: column; position: relative; overflow: hidden;
+    background: linear-gradient(165deg, rgba(38, 82, 138, .55) 0%, rgba(18, 31, 54, .65) 48%, rgba(8, 13, 22, .6) 100%);
+    border-right: 1px solid rgba(255, 255, 255, .07);
+  }
+  .home-left::before {
+    content: ""; position: absolute; width: 340px; height: 340px; border-radius: 50%; right: -140px; top: -140px;
+    background: radial-gradient(circle, rgba(86, 200, 255, .28), transparent 65%);
+  }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .brand-mark {
+    width: 52px; height: 52px; border-radius: 16px; display: flex; align-items: center; justify-content: center; color: #fff;
+    background: linear-gradient(150deg, #6BCBFF, #4D7CFF 60%, #5B5CFF);
+    box-shadow: 0 12px 28px rgba(77, 124, 255, .45);
+  }
+  .brand-mark svg { width: 26px; height: 26px; }
+  .brand .name { font-size: 15px; font-weight: 700; letter-spacing: 1.5px; color: #D9E8FF; }
+  .brand .sub { font-size: 11px; color: #7E93AE; margin-top: 2px; letter-spacing: .5px; }
+  .home-left h1 { margin: 44px 0 0; font-size: 34px; font-weight: 800; line-height: 1.3; letter-spacing: 1px; }
+  .home-left h1 em { font-style: normal; background: linear-gradient(90deg, #7ED0FF, #A6A0FF);
+    -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .home-left p { margin: 14px 0 0; color: #93A8C2; font-size: 13px; line-height: 1.9; max-width: 300px; }
+  .home-status {
+    margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 14px;
+    background: rgba(9, 14, 22, .55); border: 1px solid rgba(255, 255, 255, .09); font-size: 12.5px; color: #B4C6DB;
+  }
+  .home-status .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--green); box-shadow: 0 0 12px var(--green); }
+  .home-status .st { margin-left: auto; color: #7E93AE; font-size: 11.5px; }
+
+  .home-right { flex: 1; padding: 34px 36px; display: flex; flex-direction: column; gap: 16px; overflow: hidden; }
+  .hcard {
+    background: rgba(17, 25, 39, .72); border: 1px solid var(--line); border-radius: 22px; padding: 20px 22px;
+  }
+  .hcard + .hcard { margin-top: 0; }
+  .hcard .hd { display: flex; align-items: center; gap: 12px; }
+  .hcard .hd .ic-box {
+    width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(145deg, rgba(86, 200, 255, .22), rgba(91, 124, 255, .16));
+    border: 1px solid rgba(86, 200, 255, .3); color: #9BD6FF;
+  }
+  .hcard.remote .hd .ic-box { background: linear-gradient(145deg, rgba(184, 140, 255, .22), rgba(91, 124, 255, .14));
+    border-color: rgba(184, 140, 255, .32); color: #D3B8FF; }
+  .hcard .hd .tt { font-size: 15.5px; font-weight: 700; }
+  .hcard .hd .ds { font-size: 11.5px; color: var(--text-3); margin-top: 2px; }
+  .hcard .hd .grow { flex: 1; }
+
+  .btn {
+    display: flex; align-items: center; justify-content: center; gap: 8px; height: 50px; border-radius: 14px;
+    font-size: 14.5px; font-weight: 700; letter-spacing: .3px;
+  }
+  .btn.primary {
+    background: linear-gradient(180deg, #63B3FF, #4D7CFF); color: #fff;
+    box-shadow: 0 10px 26px rgba(77, 124, 255, .35), 0 1px 0 rgba(255, 255, 255, .25) inset;
+  }
+  .btn.soft {
+    background: rgba(77, 158, 255, .12); color: #9CCBFF; border: 1px solid rgba(77, 158, 255, .35);
+    height: 42px; font-size: 13px; border-radius: 12px;
+  }
+  .btn.soft.warn { background: rgba(251, 191, 36, .10); color: #FCD34D; border-color: rgba(251, 191, 36, .32); }
+  .btn.danger { background: rgba(248, 113, 113, .14); color: #FCA5A5; border: 1px solid rgba(248, 113, 113, .35); }
+
+  .srv-row { margin-top: 14px; }
+  .srv-lab { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; color: var(--text-3); margin-bottom: 6px; }
+  .srv-lab .clr { color: #7FB6FF; }
+  .srv-inp {
+    height: 44px; border-radius: 12px; background: rgba(7, 12, 19, .75); border: 1px solid var(--line);
+    display: flex; align-items: center; gap: 10px; padding: 0 14px; color: #A9BBD0; font-size: 12.5px;
+    font-family: ui-monospace, Consolas, monospace;
+  }
+  .srv-inp .ic { color: var(--text-3); }
+
+  .acc-line { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 12.5px; }
+  .acc-line.warn { color: #FCD34D; }
+  .acc-line.ok { color: #7EE7B8; }
+  .acc-line .pill-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+
+  .code-box {
+    margin-top: 12px; border-radius: 16px; padding: 14px; display: flex; align-items: center; gap: 16px;
+    background: rgba(7, 12, 19, .7); border: 1px dashed rgba(86, 200, 255, .35);
+  }
+  .code-box .lab { font-size: 11px; color: var(--text-3); }
+  .code-box .code { font-family: ui-monospace, Consolas, monospace; font-size: 30px; font-weight: 800;
+    letter-spacing: 6px; color: #8CD4FF; text-shadow: 0 0 22px rgba(86, 200, 255, .35); }
+  .code-box .hint { margin-left: auto; font-size: 11px; color: var(--text-3); text-align: right; line-height: 1.6; }
+
+  .switch-row { display: flex; align-items: center; gap: 12px; padding: 13px 18px; border-radius: 16px;
+    background: rgba(17, 25, 39, .55); border: 1px solid var(--line); }
+  .switch-row .tt { font-size: 13px; font-weight: 600; color: #DCE8F7; }
+  .switch-row .ds { font-size: 11px; color: var(--text-3); margin-top: 2px; }
+  .switch-row .grow { flex: 1; }
+  .sw-toggle { width: 44px; height: 26px; border-radius: 999px; background: linear-gradient(90deg, #4D9EFF, #5B7CFF);
+    position: relative; flex: none; box-shadow: 0 0 16px rgba(77, 158, 255, .35); }
+  .sw-toggle::after { content: ""; position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 50%;
+    background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .35); }
+
+  /* ============================================================
+     2 连接页（控制端）
+  ============================================================ */
+  .conn { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background:
+      radial-gradient(700px 460px at 50% 0%, rgba(77, 158, 255, .16), transparent 65%),
+      radial-gradient(520px 400px at 88% 92%, rgba(184, 140, 255, .12), transparent 65%),
+      #070C13;
+  }
+  .conn-card {
+    width: 560px; max-width: 86%; border-radius: 26px; padding: 28px 30px;
+    background: rgba(16, 24, 37, .78); border: 1px solid var(--line-strong);
+    backdrop-filter: blur(20px); box-shadow: 0 34px 80px rgba(0, 0, 0, .55);
+  }
+  .conn-card .top { display: flex; align-items: center; gap: 12px; }
+  .conn-card .top .ic-box { width: 44px; height: 44px; border-radius: 13px; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(150deg, rgba(86, 200, 255, .22), rgba(91, 124, 255, .18));
+    border: 1px solid rgba(86, 200, 255, .3); color: #9BD6FF; }
+  .conn-card h3 { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: .5px; }
+  .conn-card .url { font-size: 11.5px; color: var(--text-3); font-family: ui-monospace, Consolas, monospace; margin-top: 3px; }
+  .conn-card .sec-lab { font-size: 11px; color: var(--text-3); letter-spacing: 1px; margin: 22px 0 8px; }
+
+  .dev-row {
+    display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px;
+    background: rgba(9, 14, 22, .62); border: 1px solid var(--line); margin-top: 8px;
+  }
+  .dev-row.sel { border-color: rgba(77, 158, 255, .5); box-shadow: 0 0 0 1px rgba(77, 158, 255, .22), 0 8px 24px rgba(31, 80, 170, .22); }
+  .dev-row .avatar { width: 38px; height: 38px; border-radius: 11px; display: flex; align-items: center; justify-content: center;
+    background: rgba(77, 158, 255, .14); color: #9BD6FF; border: 1px solid rgba(77, 158, 255, .25); }
+  .dev-row .nm { font-size: 13.5px; font-weight: 600; }
+  .dev-row .st { font-size: 11px; color: var(--green); margin-top: 2px; }
+  .dev-row .st.off { color: var(--text-3); }
+  .dev-row .grow { flex: 1; }
+  .dev-row .go { display: flex; align-items: center; gap: 4px; padding: 7px 13px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    color: #9CCBFF; background: rgba(77, 158, 255, .12); border: 1px solid rgba(77, 158, 255, .35); }
+  .dev-row .go.off { color: var(--text-3); background: rgba(255, 255, 255, .04); border-color: var(--line); }
+
+  .or { display: flex; align-items: center; gap: 12px; color: var(--text-3); font-size: 11.5px; margin: 20px 0 14px; }
+  .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+  .otp { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; border-radius: 14px;
+    background: rgba(7, 12, 19, .75); border: 1px solid var(--line-strong); }
+  .otp span { width: 44px; height: 52px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
+    background: rgba(255, 255, 255, .04); border: 1px solid var(--line); font-size: 24px; font-weight: 800;
+    font-family: ui-monospace, Consolas, monospace; color: #E7F1FF; }
+  .otp span.ph { color: #3E4D62; }
+
+  /* ============================================================
+     3/4 底部工具栏
+  ============================================================ */
+  .bottom-sheet {
+    position: absolute; left: 14px; right: 14px; bottom: 14px; z-index: 9;
+    background: rgba(13, 20, 31, .92); border: 1px solid var(--line-strong); border-radius: 24px;
+    padding: 10px 16px 16px; backdrop-filter: blur(22px);
+    box-shadow: 0 30px 70px rgba(0, 0, 0, .6), 0 1px 0 rgba(255, 255, 255, .06) inset;
+  }
+  .bottom-sheet .handle { width: 42px; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .18); margin: 2px auto 10px; }
+  .sheet-head { display: flex; align-items: center; gap: 10px; padding: 0 4px 12px; }
+  .sheet-head .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px var(--green); }
+  .sheet-head .nm { font-size: 13.5px; font-weight: 700; }
+  .sheet-head .meta { margin-left: auto; font-size: 11.5px; color: var(--text-3); font-family: ui-monospace, Consolas, monospace; }
+  .sheet-head .hide { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-2);
+    padding: 5px 10px; border-radius: 999px; background: rgba(255, 255, 255, .05); border: 1px solid var(--line); }
+
+  .tb-row { display: flex; gap: 8px; margin-top: 8px; }
+  .tb-row:first-of-type { margin-top: 0; }
+  .tile {
+    flex: 1; height: 60px; border-radius: 15px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+    background: rgba(255, 255, 255, .045); border: 1px solid var(--line); color: #CBD9EA;
+  }
+  .tile .ic { color: #A9C4E4; }
+  .tile .t { font-size: 11.5px; font-weight: 700; letter-spacing: .2px; }
+  .tile .s { font-size: 9.5px; color: var(--text-3); }
+  .tile.primary {
+    background: linear-gradient(180deg, rgba(99, 179, 255, .32), rgba(77, 124, 255, .22));
+    border-color: rgba(99, 179, 255, .55); color: #fff;
+    box-shadow: 0 8px 22px rgba(61, 120, 230, .28), 0 1px 0 rgba(255, 255, 255, .18) inset;
+  }
+  .tile.primary .ic { color: #fff; } .tile.primary .s { color: rgba(255, 255, 255, .72); }
+  .tile.on { background: rgba(77, 158, 255, .18); border-color: rgba(77, 158, 255, .55); color: #9CCBFF; }
+  .tile.on .ic { color: #9CCBFF; }
+  .tile.danger { background: rgba(248, 113, 113, .10); border-color: rgba(248, 113, 113, .32); color: #FCA5A5; }
+  .tile.danger .ic { color: #FCA5A5; } .tile.danger .s { color: rgba(252, 165, 165, .6); }
+
+  /* ============================================================
+     5 游戏模式
+  ============================================================ */
+  .cap-badge {
+    position: absolute; right: 16px; top: 14px; z-index: 6; display: flex; align-items: center; gap: 8px;
+    padding: 9px 15px; border-radius: 999px; font-size: 12px; color: #D9C2FF;
+    background: rgba(20, 12, 36, .72); border: 1px solid rgba(184, 140, 255, .42);
+    backdrop-filter: blur(14px); box-shadow: 0 8px 24px rgba(70, 30, 140, .35);
+  }
+  .cap-badge .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--purple); box-shadow: 0 0 10px var(--purple); }
+
+  .game-tip {
+    position: absolute; left: 50%; bottom: 132px; transform: translateX(-50%); z-index: 6;
+    display: flex; align-items: center; gap: 12px; padding: 9px 8px 9px 16px; border-radius: 999px; font-size: 12px; color: #B4C3D6;
+    background: rgba(9, 14, 22, .66); border: 1px solid rgba(255, 255, 255, .10); backdrop-filter: blur(14px); white-space: nowrap;
+  }
+  .game-tip b { color: var(--text); font-weight: 600; }
+  .game-tip .sep { width: 1px; height: 12px; background: rgba(255, 255, 255, .15); }
+  .game-tip .x { width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    background: rgba(255, 255, 255, .08); color: #8FA3BA; }
+
+  .pad { position: absolute; left: 0; right: 0; bottom: 12px; z-index: 8; display: flex; align-items: flex-end;
+    justify-content: space-between; padding: 0 16px; }
+  .pad-block {
+    display: flex; gap: 7px; align-items: flex-end; padding: 9px; border-radius: 20px;
+    background: rgba(11, 17, 27, .72); border: 1px solid rgba(255, 255, 255, .10); backdrop-filter: blur(14px);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, .45);
+  }
+  .pad-block.blue { border-color: rgba(86, 200, 255, .22); }
+  .pad-block.purple { border-color: rgba(184, 140, 255, .22); }
+  .pad-block.cyan { border-color: rgba(52, 211, 153, .18); }
+  .kcol { display: flex; flex-direction: column; gap: 7px; }
+  .krow { display: flex; gap: 7px; align-items: center; justify-content: center; }
+  .key {
+    width: 50px; height: 48px; border-radius: 13px; display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 800; color: #DCE9F8; letter-spacing: .3px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .04));
+    border: 1px solid rgba(255, 255, 255, .13);
+    box-shadow: 0 4px 0 rgba(0, 0, 0, .35), 0 1px 0 rgba(255, 255, 255, .12) inset;
+  }
+  .key.wide { width: 104px; }
+  .key.mouse { width: 70px; }
+  .key.sm { width: 42px; height: 42px; font-size: 12px; }
+  .key.sel {
+    background: linear-gradient(180deg, rgba(99, 179, 255, .5), rgba(77, 124, 255, .32));
+    border-color: rgba(120, 190, 255, .8); color: #fff;
+    box-shadow: 0 0 22px rgba(77, 158, 255, .45), 0 1px 0 rgba(255, 255, 255, .25) inset;
+  }
+  .pad-block.blue .key.sel { background: linear-gradient(180deg, rgba(86, 200, 255, .46), rgba(77, 140, 255, .28)); }
+  .pad-block.purple .key.sel { background: linear-gradient(180deg, rgba(184, 140, 255, .5), rgba(120, 96, 255, .3)); box-shadow: 0 0 22px rgba(184, 140, 255, .4); }
+
+  /* ============================================================
+     6 设置面板
+  ============================================================ */
+  .modal { position: absolute; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center;
+    background: rgba(3, 6, 10, .62); backdrop-filter: blur(3px); }
+  .sheet-card {
+    width: 72%; border-radius: 26px; padding: 22px 26px 22px;
+    background: rgba(14, 21, 33, .94); border: 1px solid var(--line-strong);
+    box-shadow: 0 40px 90px rgba(0, 0, 0, .65), 0 1px 0 rgba(255, 255, 255, .07) inset;
+  }
+  .sc-head { display: flex; align-items: center; margin-bottom: 4px; }
+  .sc-head h4 { margin: 0; font-size: 17px; font-weight: 800; flex: 1; letter-spacing: .4px; }
+  .sc-head .done { font-size: 13px; font-weight: 700; color: #8FC4FF; padding: 6px 12px; border-radius: 999px;
+    background: rgba(77, 158, 255, .12); border: 1px solid rgba(77, 158, 255, .3); }
+  .srow { margin-top: 15px; }
+  .srow .lab { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .srow .lab .name { font-size: 12.5px; color: var(--text-2); display: flex; align-items: center; gap: 7px; }
+  .srow .lab .val { font-size: 12.5px; font-weight: 700; color: #8FC4FF; font-family: ui-monospace, Consolas, monospace; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip {
+    padding: 8px 15px; border-radius: 999px; font-size: 12.5px; color: #A9BAD0;
+    background: rgba(255, 255, 255, .04); border: 1px solid var(--line);
+  }
+  .chip small { font-size: 10.5px; color: var(--text-3); margin-left: 4px; }
+  .chip.sel {
+    color: #DCEBFF; font-weight: 700; background: linear-gradient(180deg, rgba(77, 158, 255, .26), rgba(77, 124, 255, .14));
+    border-color: rgba(99, 179, 255, .65); box-shadow: 0 0 18px rgba(77, 158, 255, .22);
+  }
+  .chip.sel small { color: #B4D4FF; }
+
+  .slider { position: relative; height: 22px; }
+  .slider .track { position: absolute; left: 0; right: 0; top: 9px; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .10); }
+  .slider .fill { position: absolute; left: 0; top: 9px; height: 4px; border-radius: 4px;
+    background: linear-gradient(90deg, #56C8FF, #5B7CFF); box-shadow: 0 0 12px rgba(77, 158, 255, .5); }
+  .slider .knob { position: absolute; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff;
+    box-shadow: 0 0 0 4px rgba(86, 200, 255, .25), 0 2px 8px rgba(0, 0, 0, .5); }
+  .slider-marks { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--text-3);
+    margin-top: 1px; font-family: ui-monospace, Consolas, monospace; }
+  .slider-marks .rec { color: #8FC4FF; }
+
+  .summary {
+    margin-top: 14px; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px;
+    background: linear-gradient(90deg, rgba(86, 200, 255, .10), rgba(91, 124, 255, .06));
+    border: 1px solid rgba(86, 200, 255, .22); font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; color: #A9C6EA;
+  }
+  .summary b { color: #E4F1FF; }
+  .summary .ic { color: #7FCCFF; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .qcard {
+    padding: 10px 13px; border-radius: 13px; background: rgba(255, 255, 255, .04); border: 1px solid var(--line);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .qcard .qdot { width: 22px; height: 22px; border-radius: 7px; display: flex; align-items: center; justify-content: center;
+    background: rgba(255, 255, 255, .06); color: var(--text-3); }
+  .qcard .qt { font-size: 12.5px; font-weight: 700; color: #DCE7F2; }
+  .qcard .qd { font-size: 10.5px; color: var(--text-3); margin-top: 1px; }
+  .qcard.sel { border-color: rgba(99, 179, 255, .6); background: rgba(77, 158, 255, .10); box-shadow: 0 0 18px rgba(77, 158, 255, .15); }
+  .qcard.sel .qdot { background: linear-gradient(140deg, #56C8FF, #5B7CFF); color: #fff; }
+  .qcard.sel .qd { color: #9CC7F2; }
+
+  .switch-row2 { display: flex; align-items: center; gap: 14px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .switch-row2 .tt { font-size: 13.5px; font-weight: 700; color: #E3EEFB; }
+  .switch-row2 .ds { font-size: 11px; color: var(--text-3); margin-top: 3px; line-height: 1.6; }
+  .switch-row2 .grow { flex: 1; }
+
+  /* ============================================================
+     7 键盘面板 / 8 快捷指令
+  ============================================================ */
+  .kb-sheet {
+    position: absolute; left: 14px; right: 14px; bottom: 14px; z-index: 9;
+    background: rgba(13, 20, 31, .93); border: 1px solid var(--line-strong); border-radius: 24px;
+    padding: 10px 14px 14px; backdrop-filter: blur(22px);
+    box-shadow: 0 30px 70px rgba(0, 0, 0, .6);
+  }
+  .kb-inputrow { display: flex; gap: 8px; align-items: center; }
+  .kb-inp {
+    flex: 1; height: 50px; border-radius: 14px; background: rgba(7, 12, 19, .8); border: 1px solid var(--line);
+    display: flex; align-items: center; gap: 10px; padding: 0 15px; color: #6D809B; font-size: 13.5px;
+  }
+  .kb-inp .ic { color: var(--text-3); }
+  .kb-btn { height: 50px; padding: 0 16px; border-radius: 13px; display: flex; align-items: center; gap: 6px;
+    font-size: 13px; font-weight: 700; }
+  .kb-btn.send { background: linear-gradient(180deg, #63B3FF, #4D7CFF); color: #fff;
+    box-shadow: 0 8px 20px rgba(77, 124, 255, .35); }
+  .kb-btn.ghost { background: rgba(255, 255, 255, .05); border: 1px solid var(--line); color: #B9C9DC; }
+
+  .seq-row { display: flex; gap: 7px; margin-top: 10px; }
+  .seq {
+    flex: 1; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 5px;
+    background: rgba(255, 255, 255, .05); border: 1px solid var(--line);
+    font-size: 12px; font-weight: 700; color: #D2DFEE;
+  }
+  .seq .ic { color: #9DB2CC; }
+
+  .shortcut-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-top: 10px; }
+  .sc-chip {
+    padding: 10px 10px; border-radius: 14px; background: rgba(255, 255, 255, .045); border: 1px solid var(--line);
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .sc-chip .top { display: flex; align-items: center; gap: 7px; }
+  .sc-chip .top .ic { color: #8FC4FF; }
+  .sc-chip .t { font-size: 12.5px; font-weight: 700; color: #DCE8F6; }
+  .sc-chip .keys { display: flex; gap: 4px; flex-wrap: wrap; }
+  .sc-chip .kb {
+    font-size: 10px; font-family: ui-monospace, Consolas, monospace; color: #A9BDD6;
+    padding: 2px 6px; border-radius: 6px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .09);
+  }
+  .sc-chip:hover { border-color: rgba(99, 179, 255, .5); background: rgba(77, 158, 255, .08); }
+
+  .tip-line { margin-top: 10px; font-size: 11px; color: var(--text-3); display: flex; align-items: center; gap: 7px; }
+
+  /* ---------- 确认清单 ---------- */
+  .checklist {
+    margin-top: 60px; padding: 26px 28px; border-radius: 24px;
+    background: rgba(14, 21, 33, .78); border: 1px solid var(--line-strong); backdrop-filter: blur(14px);
+  }
+  .checklist h2 { margin: 0 0 6px; font-size: 19px; font-weight: 800; }
+  .checklist p { margin: 0 0 16px; color: var(--text-2); font-size: 12.5px; }
+  .ck { display: flex; gap: 12px; align-items: flex-start; padding: 11px 0; border-top: 1px solid rgba(255, 255, 255, .06); }
+  .ck .box { width: 20px; height: 20px; border-radius: 7px; border: 1.5px solid #3B4C63; flex: none; margin-top: 1px; }
+  .ck .box.done { border-color: #B88CFF; background: rgba(184, 140, 255, .16); position: relative; }
+  .ck .box.done::after { content: ""; position: absolute; left: 5px; top: 1px; width: 6px; height: 11px;
+    border: solid #D3B8FF; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .ck .ct { font-size: 13.5px; color: #E3EDF9; line-height: 1.6; }
+  .ck .ct small { display: block; color: var(--text-2); font-size: 12px; margin-top: 3px; line-height: 1.65; }
+  .footer-note { margin-top: 26px; text-align: center; color: var(--text-3); font-size: 12px; }
+</style>
+</head>
+<body>
+
+<!-- ================== SVG 图标库 ================== -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-monitor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2.5"/><path d="M8 21h8M12 17v4"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/></symbol>
+    <symbol id="i-remote" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="15" height="11" rx="2"/><path d="M6 19h6M9 15v4"/><rect x="16" y="10" width="6" height="11" rx="1.6"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2.5"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h8l-1 8 11-12h-8l1-8z"/></symbol>
+    <symbol id="i-enter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 5v6a3 3 0 0 1-3 3H5"/><path d="m9 10-4 4 4 4"/></symbol>
+    <symbol id="i-mouse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="6"/><path d="M12 6.5V11"/></symbol>
+    <symbol id="i-wheel-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7.5v4"/><path d="m10 9.5 2-2 2 2"/></symbol>
+    <symbol id="i-wheel-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 12.5v4"/><path d="m10 14.5 2 2 2-2"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m11 18-6-6 6-6"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V21H3z"/><path d="M9 21v-7h6v7"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1-1"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+    <symbol id="i-power" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><path d="M12 2v10"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="i-clipboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></symbol>
+    <symbol id="i-scissors" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></symbol>
+    <symbol id="i-window" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 9h20"/></symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 15h3M1 9h3M1 15h3"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4 20-7z"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-check-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14 0M8.5 16a6 6 0 0 1 7 0M12 20h.01"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+  </defs>
+</svg>
+
+<div class="page">
+  <!-- ================= 头部 ================= -->
+  <div class="hero">
+    <div>
+      <h1>远控 App · UI 美化稿 V2</h1>
+      <p>
+        这是<b>重新美化的预览稿（还不是 App）</b>：重新做了布局结构、图标体系、层级和质感，不只是换颜色。<br>
+        你逐页确认后，我再改 App 代码。
+      </p>
+    </div>
+    <div class="badge"><span class="dot"></span>预览稿 · 未改 App · 待你确认</div>
+  </div>
+
+  <div class="tokens">
+    <div class="token"><span class="sw" style="background:#05080e"></span>深空墨蓝底</div>
+    <div class="token"><span class="sw" style="background:linear-gradient(135deg,#56C8FF,#5B7CFF)"></span>冰蓝主色</div>
+    <div class="token"><span class="sw" style="background:#B88CFF"></span>游戏模式紫</div>
+    <div class="token"><span class="sw" style="background:rgba(17,25,39,.9);border:1px solid rgba(255,255,255,.15)"></span>玻璃拟态卡片</div>
+    <div class="token"><span class="sw" style="background:linear-gradient(135deg,#34D399,#4D9EFF)"></span>状态绿 / 成功</div>
+    <div class="token">圆角 20~26px · 触控目标 ≥48dp · 线性图标统一 1.8px</div>
+  </div>
+
+  <div class="toc">
+    <a href="#p1">1 首页</a>
+    <a href="#p2">2 连接页</a>
+    <a href="#p3">3 普通控制页</a>
+    <a href="#p4">4 底部工具栏</a>
+    <a href="#p5">5 游戏模式</a>
+    <a href="#p6">6 设置面板</a>
+    <a href="#p7">7 键盘面板</a>
+    <a href="#p8">8 快捷指令</a>
+    <a href="#check">确认清单</a>
+  </div>
+
+  <!-- ================= 1 首页 ================= -->
+  <section class="mock" id="p1">
+    <div class="sec-head"><span class="num">1</span><h2>首页（App 启动页）</h2><span class="tag mod">重做布局</span><span class="sub">横屏双栏 · 角色分区</span></div>
+    <div class="tablet"><div class="screen">
+      <div class="home">
+        <!-- 左：品牌区 -->
+        <div class="home-left">
+          <div class="brand">
+            <div class="brand-mark"><svg><use href="#i-remote"/></svg></div>
+            <div>
+              <div class="name">REMOTE LINK</div>
+              <div class="sub">远程协助手机与电脑</div>
+            </div>
+          </div>
+          <h1>远程<br><em>控制</em></h1>
+          <p>控制别人的设备，或把本机共享给信任的人。<br>低延迟画面 · 完整键鼠 · 游戏模式。</p>
+          <div class="home-status">
+            <span class="dot"></span>准备就绪
+            <span class="st">未开启被控</span>
+          </div>
+        </div>
+
+        <!-- 右：两张角色卡片 -->
+        <div class="home-right">
+          <div class="hcard">
+            <div class="hd">
+              <div class="ic-box"><svg class="ic lg"><use href="#i-monitor"/></svg></div>
+              <div class="grow">
+                <div class="tt">控制其他设备</div>
+                <div class="ds">输入对方配对码，操作对方的电脑或手机</div>
+              </div>
+            </div>
+            <div class="btn primary" style="margin-top:14px">
+              <svg class="ic"><use href="#i-zap"/></svg> 控制其他设备
+            </div>
+            <div class="srv-row">
+              <div class="srv-lab"><span>服务器地址</span><span class="clr">清空历史</span></div>
+              <div class="srv-inp">
+                <svg class="ic"><use href="#i-globe"/></svg> wss://your-server.example.com:3000
+              </div>
+            </div>
+          </div>
+
+          <div class="hcard remote">
+            <div class="hd">
+              <div class="ic-box"><svg class="ic lg"><use href="#i-shield"/></svg></div>
+              <div class="grow">
+                <div class="tt">让别人远程控制这台设备</div>
+                <div class="ds">开启后把这台设备共享给对方操作</div>
+              </div>
+            </div>
+
+            <div class="acc-line warn"><span class="pill-dot"></span>无障碍服务未开启（点击下方按钮开启）</div>
+            <div class="btn soft warn" style="margin-top:8px">开启无障碍服务</div>
+
+            <div class="btn primary" style="margin-top:12px">
+              <svg class="ic"><use href="#i-power"/></svg> 开始远程控制
+            </div>
+          </div>
+
+          <div class="switch-row">
+            <div class="grow">
+              <div class="tt">信任已链接设备</div>
+              <div class="ds">永久链接过的设备再次连接时无需确认</div>
+            </div>
+            <div class="sw-toggle"></div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+    <div class="notes">
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>布局重做</b>：从单列竖排改成横屏双栏——左边品牌区 + 底部状态胶囊，右边两张角色卡片，「控制端 / 被控端」一眼分清。</span></div>
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>角色卡片</b>：像「控制其他设备」「让别人远程控制」各带图标、说明、主按钮；被控端开启后，配对码以发光大字显示在虚线框里。</span></div>
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>修复空白按钮</b>：无障碍按钮改成暖黄描边按钮，文字清晰可见（原蓝底蓝字看不见）。</span></div>
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>服务器地址</b>：收进「控制其他设备」卡片内，带地球图标和「清空历史」，不再单独占一大块。</span></div>
+    </div>
+  </section>
+
+  <!-- ================= 2 连接页 ================= -->
+  <section class="mock" id="p2">
+    <div class="sec-head"><span class="num">2</span><h2>连接页（控制端）</h2><span class="tag mod">重做布局</span><span class="sub">居中玻璃卡片 · OTP 输入</span></div>
+    <div class="tablet"><div class="screen">
+      <div class="conn">
+        <div class="conn-card">
+          <div class="top">
+            <div class="ic-box"><svg class="ic lg"><use href="#i-remote"/></svg></div>
+            <div>
+              <h3>控制远程设备</h3>
+              <div class="url">wss://your-server.example.com:3000</div>
+            </div>
+          </div>
+
+          <div class="sec-lab">我的设备</div>
+
+          <div class="dev-row sel">
+            <div class="avatar"><svg class="ic"><use href="#i-monitor"/></svg></div>
+            <div>
+              <div class="nm">DEMO-PC</div>
+              <div class="st">已链接 · 点击直连</div>
+            </div>
+            <div class="grow"></div>
+            <div class="go">直连 <svg class="ic sm"><use href="#i-chev"/></svg></div>
+          </div>
+
+          <div class="dev-row">
+            <div class="avatar" style="background:rgba(255,255,255,.05);color:#6D809B;border-color:rgba(255,255,255,.08)"><svg class="ic"><use href="#i-phone"/></svg></div>
+            <div>
+              <div class="nm" style="color:#93A4BC">备用手机</div>
+              <div class="st off">离线 · 长按可解绑</div>
+            </div>
+            <div class="grow"></div>
+            <div class="go off">直连</div>
+          </div>
+
+          <div class="or">或输入 6 位配对码</div>
+
+          <div class="otp">
+            <span class="ph">-</span><span class="ph">-</span><span class="ph">-</span>
+            <span class="ph">-</span><span class="ph">-</span><span class="ph">-</span>
+          </div>
+
+          <div class="btn primary" style="margin-top:14px">
+            <svg class="ic"><use href="#i-link"/></svg> 连接
+          </div>
+        </div>
+      </div>
+    </div></div>
+    <div class="notes">
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>玻璃卡片居中</b>：标题 + 地址 + 我的设备列表 + 配对码 + 连接按钮都在一张卡片里，层次清晰。</span></div>
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>设备行</b>：显示器/手机图标 + 名称 + 在线状态文字 + 右侧「直连 ›」胶囊；长按仍是解绑。</span></div>
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>配对码输入</b>：6 个独立格子（OTP 风格），比一个大输入框更直观。</span></div>
+    </div>
+  </section>
+
+  <!-- ================= 3 普通控制页 ================= -->
+  <section class="mock" id="p3">
+    <div class="sec-head"><span class="num">3</span><h2>控制页 · 普通模式</h2><span class="tag mod">美化</span><span class="sub">状态胶囊 · 手势提示 · 悬浮按钮</span></div>
+    <div class="tablet"><div class="screen">
+      <div class="desk">
+        <div class="dwin">
+          <div class="bar"><i class="r"></i><i class="y"></i><i class="g"></i><span class="ttl">远程桌面（示意）</span></div>
+          <div class="body"><b>实际运行时这里显示电脑画面</b>
+· 轻点 = 左键，长按 = 右键
+· 拖动 = 移动 / 拖拽，双指 = 滚轮
+· 右下角圆形按钮打开工具栏</div>
+        </div>
+        <div class="dwin2">
+          <div class="bar"></div>
+          <div class="body"><div class="ln a"></div><div class="ln b"></div><div class="ln c"></div><div class="ln a"></div><div class="ln b"></div></div>
+        </div>
+        <div class="dtask"><span class="logo"></span><span class="ti"></span><span class="ti"></span><span class="ti"></span><span class="clock">14:32</span></div>
+      </div>
+
+      <div class="pill">
+        <span class="dot"></span><b>DEMO-PC</b>
+        <span class="sep"></span><span class="mono">1920×1080</span>
+        <span class="sep"></span><span class="fps">FPS 30</span>
+        <span class="mono">· 5.5 Mbps</span>
+      </div>
+
+      <div class="g-tip">
+        <span><b>轻点</b> 左键</span><span>·</span><span><b>长按</b> 右键</span><span>·</span><span><b>拖动</b> 移动</span><span>·</span><span><b>双指</b> 滚轮</span>
+        <span class="x"><svg class="ic sm"><use href="#i-x"/></svg></span>
+      </div>
+
+      <div class="cursor" style="left:57%;top:52%"></div>
+      <div class="fab"><svg><use href="#i-grid"/></svg></div>
+    </div></div>
+    <div class="notes">
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>状态胶囊</b>：毛玻璃圆角胶囊，绿点在线 · 设备名 · 分辨率 · 绿色 FPS · 码率，点一下收起只留设备名。</span></div>
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>手势提示</b>：左下角半透明胶囊，× 永久关闭。</span></div>
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>悬浮球</b>：蓝紫渐变 + 光晕 + 网格图标，比原来的鼠标图标更明确是「工具」。</span></div>
+    </div>
+  </section>
+
+  <!-- ================= 4 底部工具栏 ================= -->
+  <section class="mock" id="p4">
+    <div class="sec-head"><span class="num">4</span><h2>底部工具栏（展开）</h2><span class="tag mod">重做</span><span class="sub">底部抽屉 · 图标方块 · 两行分组</span></div>
+    <div class="tablet"><div class="screen">
+      <div class="desk">
+        <div class="dwin"><div class="bar"><i class="r"></i><i class="y"></i><i class="g"></i><span class="ttl">远程桌面（示意）</span></div><div class="body"><b>展开工具栏后</b>：底部弹出抽屉，带拖拽把手</div></div>
+        <div class="dwin2"><div class="bar"></div><div class="body"><div class="ln a"></div><div class="ln b"></div><div class="ln c"></div></div></div>
+        <div class="dtask"><span class="logo"></span><span class="ti"></span><span class="ti"></span><span class="ti"></span><span class="clock">14:32</span></div>
+      </div>
+      <div class="pill">
+        <span class="dot"></span><b>DEMO-PC</b><span class="sep"></span><span class="mono">1920×1080</span><span class="sep"></span><span class="fps">FPS 30</span>
+      </div>
+
+      <div class="bottom-sheet">
+        <div class="handle"></div>
+        <div class="sheet-head">
+          <span class="dot"></span><span class="nm">DEMO-PC</span>
+          <span class="meta">1920×1080 · 30fps · 5.5Mbps</span>
+          <span class="hide">收起 <svg class="ic sm" style="transform:rotate(90deg)"><use href="#i-chev"/></svg></span>
+        </div>
+
+        <div class="tb-row">
+          <div class="tile primary"><svg class="ic"><use href="#i-keyboard"/></svg><span class="t">键盘</span><span class="s">打字</span></div>
+          <div class="tile"><svg class="ic"><use href="#i-zap"/></svg><span class="t">快捷</span><span class="s">组合键</span></div>
+          <div class="tile"><span class="t" style="font-size:13px">Esc</span><span class="s">退出</span></div>
+          <div class="tile"><svg class="ic"><use href="#i-enter"/></svg><span class="t">Enter</span><span class="s">确认</span></div>
+          <div class="tile on"><span class="t" style="font-size:13px">Ctrl</span><span class="s">按住</span></div>
+          <div class="tile"><span class="t" style="font-size:13px">Alt</span><span class="s">按住</span></div>
+          <div class="tile"><svg class="ic"><use href="#i-mouse"/></svg><span class="t">右键</span><span class="s">单击</span></div>
+          <div class="tile"><svg class="ic"><use href="#i-wheel-up"/></svg><span class="t">上滚</span></div>
+          <div class="tile"><svg class="ic"><use href="#i-wheel-down"/></svg><span class="t">下滚</span></div>
+        </div>
+
+        <div class="tb-row">
+          <div class="tile"><svg class="ic"><use href="#i-back"/></svg><span class="t">返回</span><span class="s">Android</span></div>
+          <div class="tile"><svg class="ic"><use href="#i-home"/></svg><span class="t">主页</span><span class="s">桌面</span></div>
+          <div class="tile"><svg class="ic"><use href="#i-layers"/></svg><span class="t">多任务</span><span class="s">Alt+Tab</span></div>
+          <div class="tile"><svg class="ic"><use href="#i-link"/></svg><span class="t">链接设备</span><span class="s">永久链接</span></div>
+          <div class="tile"><svg class="ic"><use href="#i-gear"/></svg><span class="t">设置</span><span class="s">画质/游戏</span></div>
+          <div class="tile danger"><svg class="ic"><use href="#i-power"/></svg><span class="t">断开</span><span class="s">结束会话</span></div>
+        </div>
+      </div>
+    </div></div>
+    <div class="notes">
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>抽屉式底栏</b>：顶部有拖拽把手 + 状态行（设备名 / 分辨率 / 帧率 / 码率），底部圆角 24px 玻璃面板。</span></div>
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>图标方块</b>：每个按钮 = 线性图标 + 主文字 + 小字说明；「键盘」为冰蓝主色高亮，「Ctrl 按住」选中变蓝，「断开」红色警示。</span></div>
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>全部功能保留</b>：键盘、快捷、Esc、Enter、Ctrl、Alt、右键、上滚、下滚、返回、主页、多任务、链接设备、设置、断开。</span></div>
+    </div>
+  </section>
+
+  <!-- ================= 5 游戏模式 ================= -->
+  <section class="mock" id="p5">
+    <div class="sec-head"><span class="num">5</span><h2>控制页 · 游戏模式</h2><span class="tag mod">美化</span><span class="sub">三区块虚拟键盘 · 紫色主题 · 捕获提示</span></div>
+    <div class="tablet"><div class="screen">
+      <div class="desk">
+        <div class="dwin">
+          <div class="bar"><i class="r"></i><i class="y"></i><i class="g"></i><span class="ttl">游戏画面（示意）</span></div>
+          <div class="body"><b>游戏模式（示意）</b>
+· 手指按下 = 左键按下（零延迟开火）
+· 拖动 = 视角 / 移动
+· 双指 = 滚轮（自动撤销左键）
+· 右键用下方「右键」键 / 外接鼠标右键</div>
+        </div>
+        <div class="dtask"><span class="logo"></span><span class="ti"></span><span class="ti"></span><span class="ti"></span><span class="clock">14:32</span></div>
+      </div>
+
+      <div class="pill">
+        <span class="dot"></span><b>DEMO-PC</b>
+        <span class="sep"></span><span class="gm">游戏模式</span>
+        <span class="sep"></span><span class="mono">1920×1080</span>
+        <span class="sep"></span><span class="fps">FPS 30</span>
+        <span class="mono">· 5.5 Mbps</span>
+      </div>
+      <div class="cap-badge"><span class="dot"></span>鼠标已捕获 · 按 Esc 或打开面板释放</div>
+
+      <div class="game-tip">
+        <span><b>按下</b> = 左键</span><span class="sep"></span>
+        <span><b>拖动</b> = 视角</span><span class="sep"></span>
+        <span><b>双指</b> = 滚轮</span>
+        <span class="x"><svg class="ic sm"><use href="#i-x"/></svg></span>
+      </div>
+
+      <!-- 虚拟键盘三区块 -->
+      <div class="pad">
+        <div class="pad-block blue">
+          <div class="kcol">
+            <div class="krow"><div class="key sel">W</div></div>
+            <div class="krow"><div class="key">A</div><div class="key">S</div><div class="key">D</div></div>
+          </div>
+        </div>
+
+        <div class="pad-block purple">
+          <div class="kcol">
+            <div class="krow"><div class="key">Shift</div><div class="key wide">空格</div><div class="key">Ctrl</div></div>
+            <div class="krow"><div class="key">Q</div><div class="key sel">E</div><div class="key">R</div><div class="key">F</div></div>
+          </div>
+        </div>
+
+        <div class="pad-block cyan">
+          <div class="kcol">
+            <div class="krow"><div class="key mouse">左键</div><div class="key mouse">右键</div></div>
+            <div class="krow">
+              <div class="key sm">1</div><div class="key sm">2</div><div class="key sm">3</div><div class="key sm">4</div>
+              <div class="key sm">Esc</div><div class="key sm">Tab</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+    <div class="notes">
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>三区块分色</b>：左手 WASD 冰蓝、中间动作键紫、右手鼠标/数字键青绿，每个区块独立玻璃底板，按下的键发光高亮。</span></div>
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>按键质感</b>：渐变键帽 + 底部投影，像实体键盘；主键 50×48dp 更大更好按。</span></div>
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>游戏模式标识</b>：状态胶囊里多一个紫色「游戏模式」；外接鼠标捕获时右上角显示紫色提示胶囊。</span></div>
+    </div>
+  </section>
+
+  <!-- ================= 6 设置面板 ================= -->
+  <section class="mock" id="p6">
+    <div class="sec-head"><span class="num">6</span><h2>设置面板</h2><span class="tag mod">美化</span><span class="sub">居中卡片 · 滑块发光 · 码率卡片</span></div>
+    <div class="tablet"><div class="screen">
+      <div class="desk">
+        <div class="dwin"><div class="bar"><i class="r"></i><i class="y"></i><i class="g"></i><span class="ttl">远程桌面（示意）</span></div><div class="body"><b>设置以居中卡片弹出</b></div></div>
+        <div class="dtask"><span class="logo"></span><span class="ti"></span><span class="ti"></span><span class="ti"></span><span class="clock">14:32</span></div>
+      </div>
+
+      <div class="modal">
+        <div class="sheet-card">
+          <div class="sc-head">
+            <h4>画面与输入设置</h4>
+            <span class="done">完成</span>
+          </div>
+
+          <div class="srow">
+            <div class="lab"><span class="name">清晰度</span><span class="val">高清 1920</span></div>
+            <div class="chips">
+              <span class="chip">流畅<small>1280</small></span>
+              <span class="chip">标清<small>1600</small></span>
+              <span class="chip sel">高清<small>1920</small></span>
+              <span class="chip">超清<small>2560</small></span>
+              <span class="chip">原画<small>3840</small></span>
+            </div>
+          </div>
+
+          <div class="summary">
+            <svg class="ic sm"><use href="#i-check-circle"/></svg>
+            当前：<b>1920 × 1080 · 30fps · 码率上限 5.5 Mbps</b>
+          </div>
+
+          <div class="srow">
+            <div class="lab"><span class="name">帧率</span><span class="val">30 帧/秒</span></div>
+            <div class="slider">
+              <div class="track"></div><div class="fill" style="width:50%"></div><div class="knob" style="left:calc(50% - 8px)"></div>
+            </div>
+            <div class="slider-marks"><span>1</span><span class="rec">30 推荐</span><span>60</span></div>
+          </div>
+
+          <div class="srow">
+            <div class="lab"><span class="name">码率上限（清晰度）</span><span class="val">6 Mbps</span></div>
+            <div class="grid2">
+              <div class="qcard"><span class="qdot"><svg class="ic sm"><use href="#i-wifi"/></svg></span><div><div class="qt">均衡 · 3M</div><div class="qd">省流 / 手机热点</div></div></div>
+              <div class="qcard sel"><span class="qdot"><svg class="ic sm"><use href="#i-check"/></svg></span><div><div class="qt">清晰 · 6M</div><div class="qd">1080p 推荐</div></div></div>
+              <div class="qcard"><span class="qdot"><svg class="ic sm"><use href="#i-zap"/></svg></span><div><div class="qt">极清 · 10M</div><div class="qd">2K / 4K 流畅</div></div></div>
+              <div class="qcard"><span class="qdot"><svg class="ic sm"><use href="#i-target"/></svg></span><div><div class="qt">原画级 · 15M</div><div class="qd">4K 原画最佳</div></div></div>
+            </div>
+          </div>
+
+          <div class="srow">
+            <div class="lab"><span class="name">鼠标灵敏度（游戏模式）</span><span class="val">1.5x</span></div>
+            <div class="slider">
+              <div class="track"></div><div class="fill" style="width:40%"></div><div class="knob" style="left:calc(40% - 8px)"></div>
+            </div>
+            <div class="slider-marks"><span>0.5x</span><span>1.5x</span><span>3.0x</span></div>
+          </div>
+
+          <div class="switch-row2">
+            <div class="grow">
+              <div class="tt">游戏模式</div>
+              <div class="ds">按下=左键零延迟 · 拖动=视角 · 底部虚拟按键 · 外接鼠标自动捕获</div>
+            </div>
+            <div class="sw-toggle"></div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+    <div class="notes">
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>当前档位摘要条</b>：冰蓝渐变条显示「1920×1080 · 30fps · 码率上限 5.5Mbps」，改任何档位实时更新。</span></div>
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>码率改成 2×2 卡片</b>：每档带图标 + 名称 + 适用场景说明，选中的卡片发光，比文字 chips 更直观。</span></div>
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>滑块美化</b>：蓝色渐变轨道 + 发光圆点 + 刻度标注（30 推荐 / 60 上限）。</span></div>
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>游戏模式开关</b>：真正的滑动开关（蓝紫渐变），文案说明当前真实行为。</span></div>
+    </div>
+  </section>
+
+  <!-- ================= 7 键盘面板 ================= -->
+  <section class="mock" id="p7">
+    <div class="sec-head"><span class="num">7</span><h2>键盘面板（打字）</h2><span class="tag mod">美化</span><span class="sub">底部抽屉 · 快捷键行</span></div>
+    <div class="tablet"><div class="screen">
+      <div class="desk">
+        <div class="dwin"><div class="bar"><i class="r"></i><i class="y"></i><i class="g"></i><span class="ttl">远程桌面（示意）</span></div><div class="body"><b>打字时从底部弹出键盘面板</b></div></div>
+        <div class="dtask"><span class="logo"></span><span class="ti"></span><span class="ti"></span><span class="ti"></span><span class="clock">14:32</span></div>
+      </div>
+      <div class="pill"><span class="dot"></span><b>DEMO-PC</b><span class="sep"></span><span class="mono">1920×1080</span><span class="sep"></span><span class="fps">FPS 30</span></div>
+
+      <div class="kb-sheet">
+        <div class="handle"></div>
+        <div class="kb-inputrow">
+          <div class="kb-inp"><svg class="ic"><use href="#i-keyboard"/></svg>直接打字，内容会实时发送到电脑（支持中文）</div>
+          <div class="kb-btn send"><svg class="ic"><use href="#i-send"/></svg>发送</div>
+          <div class="kb-btn ghost"><svg class="ic"><use href="#i-trash"/></svg>清空</div>
+          <div class="kb-btn ghost">收起</div>
+        </div>
+        <div class="seq-row">
+          <div class="seq">Esc</div>
+          <div class="seq">Tab</div>
+          <div class="seq"><svg class="ic sm"><use href="#i-enter"/></svg>回车</div>
+          <div class="seq">退格</div>
+          <div class="seq">↑</div>
+          <div class="seq">↓</div>
+          <div class="seq">←</div>
+          <div class="seq">→</div>
+        </div>
+        <div class="tip-line"><svg class="ic sm"><use href="#i-info"/></svg>打字内容实时发送（支持中文输入法）；收起后面板自动让位给游戏虚拟按键</div>
+      </div>
+    </div></div>
+    <div class="notes">
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>输入框带键盘图标</b>，右侧三个圆角按钮：「发送」(回车，蓝色主按钮) /「清空」(垃圾桶) /「收起」。</span></div>
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>快捷键行</b>：Esc、Tab、回车、退格、↑ ↓ ← → 等宽排列，点一下发一次按键。</span></div>
+    </div>
+  </section>
+
+  <!-- ================= 8 快捷指令 ================= -->
+  <section class="mock" id="p8">
+    <div class="sec-head"><span class="num">8</span><h2>快捷指令面板（预制快捷键）</h2><span class="tag new">新增</span><span class="sub">不弹键盘 · 一键组合键</span></div>
+    <div class="tablet"><div class="screen">
+      <div class="desk">
+        <div class="dwin"><div class="bar"><i class="r"></i><i class="y"></i><i class="g"></i><span class="ttl">远程桌面（示意）</span></div><div class="body"><b>没有键盘时也能一键按组合键</b>
+点工具栏「快捷」按钮打开这个面板</div></div>
+        <div class="dtask"><span class="logo"></span><span class="ti"></span><span class="ti"></span><span class="ti"></span><span class="clock">14:32</span></div>
+      </div>
+      <div class="pill"><span class="dot"></span><b>DEMO-PC</b><span class="sep"></span><span class="mono">1920×1080</span><span class="sep"></span><span class="fps">FPS 30</span></div>
+
+      <div class="kb-sheet">
+        <div class="handle"></div>
+        <div class="sheet-head" style="padding:0 4px 8px">
+          <span class="nm">快捷指令</span>
+          <span class="meta">点一下发到电脑</span>
+          <span class="hide" style="margin-left:10px">收起</span>
+        </div>
+        <div class="shortcut-grid">
+          <div class="sc-chip"><div class="top"><svg class="ic sm"><use href="#i-copy"/></svg><span class="t">复制</span></div><div class="keys"><span class="kb">Ctrl</span><span class="kb">C</span></div></div>
+          <div class="sc-chip"><div class="top"><svg class="ic sm"><use href="#i-clipboard"/></svg><span class="t">粘贴</span></div><div class="keys"><span class="kb">Ctrl</span><span class="kb">V</span></div></div>
+          <div class="sc-chip"><div class="top"><svg class="ic sm"><use href="#i-scissors"/></svg><span class="t">剪切</span></div><div class="keys"><span class="kb">Ctrl</span><span class="kb">X</span></div></div>
+          <div class="sc-chip"><div class="top"><svg class="ic sm"><use href="#i-undo"/></svg><span class="t">撤销</span></div><div class="keys"><span class="kb">Ctrl</span><span class="kb">Z</span></div></div>
+          <div class="sc-chip"><div class="top"><svg class="ic sm"><use href="#i-check"/></svg><span class="t">全选</span></div><div class="keys"><span class="kb">Ctrl</span><span class="kb">A</span></div></div>
+          <div class="sc-chip"><div class="top"><svg class="ic sm"><use href="#i-save"/></svg><span class="t">保存</span></div><div class="keys"><span class="kb">Ctrl</span><span class="kb">S</span></div></div>
+
+          <div class="sc-chip"><div class="top"><svg class="ic sm"><use href="#i-search"/></svg><span class="t">查找</span></div><div class="keys"><span class="kb">Ctrl</span><span class="kb">F</span></div></div>
+          <div class="sc-chip"><div class="top"><svg class="ic sm"><use href="#i-refresh"/></svg><span class="t">刷新</span></div><div class="keys"><span class="kb">F5</span></div></div>
+          <div class="sc-chip"><div class="top"><svg class="ic sm"><use href="#i-layers"/></svg><span class="t">切窗口</span></div><div class="keys"><span class="kb">Alt</span><span class="kb">Tab</span></div></div>
+          <div class="sc-chip"><div class="top"><svg class="ic sm"><use href="#i-window"/></svg><span class="t">显示桌面</span></div><div class="keys"><span class="kb">Win</span><span class="kb">D</span></div></div>
+          <div class="sc-chip"><div class="top"><svg class="ic sm"><use href="#i-cpu"/></svg><span class="t">任务管理</span></div><div class="keys"><span class="kb">Ctrl</span><span class="kb">Shift</span><span class="kb">Esc</span></div></div>
+          <div class="sc-chip"><div class="top"><svg class="ic sm"><use href="#i-x"/></svg><span class="t">关闭窗口</span></div><div class="keys"><span class="kb">Alt</span><span class="kb">F4</span></div></div>
+        </div>
+        <div class="tip-line"><svg class="ic sm"><use href="#i-info"/></svg>一键发送常用组合键到电脑，不用打开键盘也能按</div>
+      </div>
+    </div></div>
+    <div class="notes">
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>2×3 / 6 列卡片网格</b>：每张快捷键卡片 = 图标 + 名称 + 键帽标签（Ctrl / C），一眼知道按了什么。</span></div>
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>12 个预制键</b>：复制、粘贴、剪切、撤销、全选、保存、查找、刷新、切窗口、显示桌面、任务管理、关闭窗口。</span></div>
+    </div>
+  </section>
+
+  <!-- ================= 确认清单 ================= -->
+  <section class="checklist" id="check">
+    <h2>请逐页确认（回复编号即可，例如「1、2、4 要，3 的胶囊不要，5 的紫色换成蓝色」）</h2>
+    <p>这一版全部还没改 App，你确认后我再动手。</p>
+
+    <div class="ck"><span class="box"></span><div class="ct">1. 首页：横屏双栏（左品牌区 + 右角色卡片），配对码虚线大号显示，无障碍按钮修复<small>布局从单列竖排改成左右两栏，按你平板的横屏比例利用空间</small></div></div>
+    <div class="ck"><span class="box"></span><div class="ct">2. 连接页：居中玻璃卡片 + 设备行（图标/名称/状态/「直连 ›」胶囊）+ 6 格配对码输入</div></div>
+    <div class="ck"><span class="box"></span><div class="ct">3. 普通控制页：毛玻璃状态胶囊 + 手势提示 + 渐变悬浮球</div></div>
+    <div class="ck"><span class="box"></span><div class="ct">4. 底部工具栏：底部抽屉（拖拽把手 + 状态行）+ 图标方块两行（键盘蓝色高亮 / Ctrl 选中 / 断开红色）</div></div>
+    <div class="ck"><span class="box"></span><div class="ct">5. 游戏模式：三区块分色虚拟键盘（冰蓝 WASD / 紫色动作键 / 青色鼠标数字键），按键有键帽投影和按下发光</div></div>
+    <div class="ck"><span class="box"></span><div class="ct">6. 设置面板：摘要条 + 码率改 2×2 卡片 + 发光滑块 + 游戏模式滑动开关</div></div>
+    <div class="ck"><span class="box"></span><div class="ct">7. 键盘面板：输入框（带键盘图标）+ 发送/清空/收起 + 等宽快捷键行</div></div>
+    <div class="ck"><span class="box"></span><div class="ct">8. 快捷指令面板：卡片网格（图标 + 名称 + 键帽标签）</div></div>
+    <div class="ck"><span class="box"></span><div class="ct">9. 整体配色：深空墨蓝底 + 冰蓝主色 + 游戏模式紫色点缀<small>如果想换配色（比如更亮的蓝 / 青色 / 金色），直接说</small></div></div>
+    <div class="ck"><span class="box"></span><div class="ct">10. 图标全部改成统一线性图标（1.8px 描边），去掉旧的零散图标</div></div>
+  </section>
+
+  <div class="footer-note">这是 UI 美化预览稿 V2（ui-mockup/v2.html）· 还没有修改任何 App 代码</div>
+</div>
+</body>
+</html>

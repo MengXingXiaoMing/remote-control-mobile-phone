@@ -3,6 +3,7 @@ package com.remotecontrol
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import okhttp3.*
 import okio.ByteString
@@ -36,6 +37,8 @@ object WebSocketManager {
     private var autoAccept = true
     private var reconnectDelay = RECONNECT_MIN
     private var reconnectScheduled = false
+    private var resumeToken = ""
+    private var connectingSince = 0L
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -56,20 +59,23 @@ object WebSocketManager {
         this.deviceId = deviceId
         this.autoAccept = autoAccept
         this.shouldReconnect = true
+        this.resumeToken = ""
 
         doConnect()
     }
 
     private fun doConnect() {
         if (serverUrl.isEmpty()) return
+        connectingSince = SystemClock.elapsedRealtime()
 
         // 重连前先把上一条连接和线程池清掉，否则越连越多
+        val oldSocket = webSocket
+        webSocket = null
         try {
-            webSocket?.cancel()
+            oldSocket?.cancel()
         } catch (e: Exception) {
             Log.w(TAG, "关闭旧连接出错: ${e.message}")
         }
-        webSocket = null
         try {
             client?.dispatcher?.executorService?.shutdown()
             client?.connectionPool?.evictAll()
@@ -91,8 +97,13 @@ object WebSocketManager {
 
         webSocket = c.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(ws: WebSocket, response: Response) {
+                if (ws !== webSocket) {
+                    ws.cancel()
+                    return
+                }
                 Log.i(TAG, "WebSocket connected")
                 isConnected = true
+                connectingSince = 0
                 reconnectDelay = RECONNECT_MIN
 
                 val register = JSONObject().apply {
@@ -101,6 +112,7 @@ object WebSocketManager {
                     put("code", pairingCode)
                     put("deviceId", deviceId)
                     put("autoAccept", autoAccept)
+                    if (resumeToken.isNotEmpty()) put("resumeToken", resumeToken)
                     deviceInfo?.let { put("deviceInfo", it) }
                 }
                 ws.send(register.toString())
@@ -108,12 +120,15 @@ object WebSocketManager {
             }
 
             override fun onMessage(ws: WebSocket, text: String) {
+                if (ws !== webSocket) return
                 try {
                     val msg = JSONObject(text)
                     val type = msg.optString("type", "")
                     when (type) {
                         "registered" -> {
                             Log.i(TAG, "Registered on server")
+                            val token = msg.optString("resumeToken", "")
+                            if (token.isNotEmpty()) resumeToken = token
                             // 服务器可能因配对码冲突而重分配新码
                             val code = msg.optString("code", "")
                             if (code.isNotEmpty() && code != pairingCode) {
@@ -154,14 +169,17 @@ object WebSocketManager {
             }
 
             override fun onClosing(ws: WebSocket, code: Int, reason: String) {
+                if (ws !== webSocket) return
                 Log.i(TAG, "WebSocket closing: $code $reason")
                 ws.close(1000, null)
                 isConnected = false
             }
 
             override fun onClosed(ws: WebSocket, code: Int, reason: String) {
+                if (ws !== webSocket) return
                 Log.i(TAG, "WebSocket closed: code=$code reason=$reason")
                 isConnected = false
+                connectingSince = 0
                 if (shouldReconnect) {
                     ServiceManager.onConnectionLost("正在重连服务器……")
                     scheduleReconnect()
@@ -171,8 +189,10 @@ object WebSocketManager {
             }
 
             override fun onFailure(ws: WebSocket, t: Throwable, response: Response?) {
+                if (ws !== webSocket) return
                 Log.e(TAG, "WebSocket error: ${t.message}")
                 isConnected = false
+                connectingSince = 0
                 val code = response?.code ?: -1
                 if (shouldReconnect) {
                     ServiceManager.onConnectionLost("网络中断，正在重连……")
@@ -234,14 +254,17 @@ object WebSocketManager {
     }
 
     fun sendFrame(data: ByteArray) {
-        if (isConnected && webSocket != null) {
-            webSocket!!.send(data.toByteString(0, data.size))
+        val socket = webSocket
+        // 弱网下丢弃来不及发送的旧画面，避免 OkHttp 队列在后台持续堆积
+        if (isConnected && socket != null && socket.queueSize() < 2 * 1024 * 1024) {
+            socket.send(data.toByteString(0, data.size))
         }
     }
 
     fun sendText(text: String) {
-        if (isConnected && webSocket != null) {
-            webSocket!!.send(text)
+        val socket = webSocket
+        if (isConnected && socket != null) {
+            socket.send(text)
         }
     }
 
@@ -279,6 +302,7 @@ object WebSocketManager {
         shouldReconnect = false
         reconnectScheduled = false
         reconnectDelay = RECONNECT_MIN
+        connectingSince = 0
         mainHandler.removeCallbacksAndMessages(null)
         try {
             webSocket?.close(1000, "disconnect")
@@ -298,6 +322,8 @@ object WebSocketManager {
      */
     fun ensureConnected() {
         if (!shouldReconnect || isConnected || serverUrl.isEmpty()) return
+        // 正在握手时不要反复取消；超过 8 秒才认为这次连接卡死
+        if (connectingSince > 0 && SystemClock.elapsedRealtime() - connectingSince < 8000) return
         mainHandler.removeCallbacksAndMessages(null)
         reconnectScheduled = false
         reconnectDelay = RECONNECT_MIN

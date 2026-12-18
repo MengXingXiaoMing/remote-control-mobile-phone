@@ -1,0 +1,1122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>远控 App · UI 美改稿 V3（参考 UU远程 侧边栏 · 待确认）</title>
+<style>
+  :root {
+    --bg: #111113;
+    --screen: #18181B;
+    --panel: #202024;
+    --card: #2A2A2F;
+    --card-2: #303036;
+    --inset: #1B1B1F;
+    --line: rgba(255, 255, 255, 0.07);
+    --line-2: rgba(255, 255, 255, 0.11);
+    --text: #F3F4F6;
+    --text-2: #A0A1AA;
+    --text-3: #6E6F78;
+    --blue: #3B7DFF;
+    --blue-2: #2F6AE6;
+    --blue-soft: rgba(59, 125, 255, 0.16);
+    --blue-ink: #9CC0FF;
+    --red: #F05A54;
+    --red-soft: rgba(240, 90, 84, 0.15);
+    --red-ink: #FF8E88;
+    --green: #3DD68C;
+    --amber: #E8A23D;
+    --amber-soft: rgba(232, 162, 61, 0.12);
+    --r: 14px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; color: var(--text); -webkit-font-smoothing: antialiased;
+    font-family: -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+    background:
+      radial-gradient(900px 520px at 15% -6%, #1f2433 0%, transparent 58%),
+      radial-gradient(760px 480px at 92% 2%, #1b2338 0%, transparent 55%),
+      var(--bg);
+    min-height: 100vh;
+  }
+  .ic { width: 18px; height: 18px; flex: none; }
+  .ic.sm { width: 15px; height: 15px; }
+  .ic.lg { width: 22px; height: 22px; }
+  .grow { flex: 1; min-width: 0; }
+
+  .page { max-width: 1280px; margin: 0 auto; padding: 34px 22px 90px; }
+
+  /* ---------- 头部 ---------- */
+  .hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+  .hero h1 { margin: 0; font-size: 30px; letter-spacing: .5px; font-weight: 800; color: #fff; }
+  .hero h1 em { font-style: normal; color: var(--blue); }
+  .hero p { margin: 10px 0 0; color: var(--text-2); font-size: 13.5px; line-height: 1.85; }
+  .hero .badge {
+    display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 10px;
+    background: var(--blue-soft); border: 1px solid rgba(59, 125, 255, .4); color: var(--blue-ink);
+    font-size: 12.5px; font-weight: 600; white-space: nowrap;
+  }
+  .badge .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--blue); }
+
+  .tokens { display: flex; flex-wrap: wrap; gap: 10px; margin: 22px 0 4px; }
+  .token {
+    display: flex; align-items: center; gap: 9px; padding: 8px 13px; border-radius: 10px;
+    background: var(--panel); border: 1px solid var(--line); font-size: 12px; color: var(--text-2);
+  }
+  .sw-box { width: 14px; height: 14px; border-radius: 4px; flex: none; }
+
+  .toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 6px; }
+  .toc a {
+    color: var(--blue-ink); text-decoration: none; font-size: 12.5px; padding: 7px 13px; border-radius: 9px;
+    background: var(--panel); border: 1px solid var(--line);
+  }
+  .toc a:hover { background: var(--card); border-color: var(--line-2); }
+
+  /* ---------- 区块 ---------- */
+  .mock { margin-top: 52px; }
+  .sec-head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; flex-wrap: wrap; }
+  .sec-head .num {
+    width: 28px; height: 28px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 800; color: #fff; background: var(--blue);
+  }
+  .sec-head h2 { margin: 0; font-size: 19px; font-weight: 800; letter-spacing: .3px; }
+  .sec-head .sub { color: var(--text-3); font-size: 12px; margin-left: 2px; }
+  .tag { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 6px; letter-spacing: .4px; }
+  .tag.mod { color: var(--blue-ink); background: var(--blue-soft); border: 1px solid rgba(59, 125, 255, .35); }
+  .tag.key { color: #fff; background: var(--blue); border: 1px solid var(--blue); }
+
+  /* ---------- 平板外框 ---------- */
+  .tablet {
+    position: relative; width: 100%; aspect-ratio: 16 / 10; margin-top: 16px; padding: 12px;
+    border-radius: 28px;
+    background: linear-gradient(150deg, #2b2b31 0%, #121215 55%, #0a0a0c 100%);
+    box-shadow: 0 40px 90px rgba(0, 0, 0, .65), 0 2px 0 rgba(255, 255, 255, .06) inset, 0 0 0 1px rgba(255, 255, 255, .07);
+  }
+  .tablet::before {
+    content: ""; position: absolute; top: 50%; left: 5px; width: 3px; height: 3px; border-radius: 50%;
+    background: rgba(255, 255, 255, .18); transform: translateY(-50%);
+  }
+  .screen {
+    position: relative; width: 100%; height: 100%; border-radius: 17px; overflow: hidden;
+    background: var(--screen); display: flex; flex-direction: column;
+  }
+  .screen::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: 17px;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .05);
+  }
+
+  .notes { margin-top: 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; }
+  .note {
+    display: flex; gap: 10px; align-items: flex-start; padding: 11px 14px; border-radius: 10px;
+    background: var(--panel); border: 1px solid var(--line);
+  }
+  .note .ic { color: var(--blue); margin-top: 2px; }
+  .note span { font-size: 12.5px; color: var(--text-2); line-height: 1.75; }
+  .note b { color: var(--text); font-weight: 700; }
+
+  /* =====================================================================
+     通用组件
+     ===================================================================== */
+  .ubox {
+    width: 38px; height: 38px; border-radius: 10px; flex: none; display: flex; align-items: center; justify-content: center;
+    background: #3A3A40; color: #ECECF0;
+  }
+  .ubox.blue { background: var(--blue); color: #fff; }
+  .ubox.sm { width: 32px; height: 32px; border-radius: 9px; }
+  .ubox.muted { background: #2F2F35; color: var(--text-3); }
+
+  .ut { font-size: 15px; font-weight: 700; color: var(--text); line-height: 1.3; }
+  .uds { font-size: 12px; color: var(--text-2); line-height: 1.55; margin-top: 3px; }
+  .sec-lab { font-size: 12.5px; color: var(--text-2); font-weight: 600; margin: 12px 2px 7px; }
+
+  .group { background: var(--card); border-radius: var(--r); overflow: hidden; }
+  .urow { display: flex; align-items: center; gap: 12px; padding: 11px 14px; min-height: 56px; }
+  .urow + .urow { border-top: 1px solid var(--line); }
+  .urow .go { color: var(--blue-ink); font-size: 12.5px; font-weight: 700; display: flex; align-items: center; gap: 2px; }
+  .urow .go.off { color: var(--text-3); }
+
+  /* 开关 */
+  .sw { width: 38px; height: 22px; border-radius: 11px; background: #4A4B53; position: relative; flex: none; }
+  .sw::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%;
+    background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .35);
+  }
+  .sw.on { background: var(--blue); }
+  .sw.on::after { left: 18px; }
+
+  /* 按钮 */
+  .ubtn {
+    height: 46px; border-radius: 11px; display: flex; align-items: center; justify-content: center; gap: 8px;
+    font-size: 14.5px; font-weight: 700; letter-spacing: .2px;
+  }
+  .ubtn.primary { background: var(--blue); color: #fff; }
+  .ubtn.ghost { background: var(--card-2); color: #DDDEE4; }
+  .ubtn.warn { background: var(--amber-soft); color: var(--amber); border: 1px solid rgba(232, 162, 61, .35); }
+
+  .uinput {
+    height: 44px; border-radius: 10px; background: var(--inset); border: 1px solid var(--line);
+    display: flex; align-items: center; gap: 9px; padding: 0 12px; font-size: 13px; color: #D4D5DC;
+  }
+  .uinput .ic { color: var(--text-2); }
+
+  .kb { background: #3C3C43; color: #DDDEE5; border-radius: 5px; padding: 2px 5px; font-size: 9.5px; font-weight: 700; }
+
+  /* 滑块 */
+  .slider { position: relative; height: 20px; margin-top: 2px; }
+  .slider .track { position: absolute; left: 0; right: 0; top: 7px; height: 5px; border-radius: 3px; background: #1B1B1F; }
+  .slider .fill { position: absolute; left: 0; top: 7px; height: 5px; border-radius: 3px; background: var(--blue); }
+  .slider .knob {
+    position: absolute; top: 0; width: 18px; height: 18px; border-radius: 50%; background: #fff;
+    box-shadow: 0 0 0 4px rgba(59, 125, 255, .25), 0 1px 4px rgba(0, 0, 0, .4);
+  }
+  .slider-marks { display: flex; justify-content: space-between; font-size: 9.5px; color: var(--text-3); margin-top: 1px; }
+  .slider-marks .rec { color: var(--blue-ink); }
+
+  /* ---------- 1 首页 ---------- */
+  .home { flex: 1; display: grid; grid-template-columns: 44% 56%; gap: 0; height: 100%; }
+  .home-left {
+    padding: 38px 30px 28px 38px; display: flex; flex-direction: column;
+    background: linear-gradient(160deg, #1D1E24 0%, #18181B 62%);
+    border-right: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-mark {
+    width: 44px; height: 44px; border-radius: 12px; background: var(--blue); color: #fff;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .brand-mark svg { width: 24px; height: 24px; }
+  .brand .name { font-size: 14px; font-weight: 800; letter-spacing: 2.2px; }
+  .brand .sub { font-size: 11.5px; color: var(--text-2); margin-top: 3px; }
+  .home-left h1 { margin: 54px 0 0; font-size: 54px; line-height: 1.12; font-weight: 900; letter-spacing: 1px; }
+  .home-left h1 em { font-style: normal; color: var(--blue); }
+  .home-left p { margin: 18px 0 0; font-size: 13.5px; color: var(--text-2); line-height: 1.9; }
+  .status-strip {
+    margin-top: auto; display: inline-flex; align-items: center; gap: 9px; align-self: flex-start;
+    padding: 9px 14px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line);
+    font-size: 12.5px; color: var(--text-2);
+  }
+  .status-strip .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+  .status-strip .st { color: var(--amber); font-weight: 600; padding-left: 9px; margin-left: 2px; border-left: 1px solid var(--line-2); }
+
+  .home-right { padding: 26px 28px; display: flex; flex-direction: column; gap: 12px; }
+  .ucard { background: var(--card); border-radius: 16px; padding: 15px 16px; }
+  .ucard-head { display: flex; align-items: center; gap: 12px; }
+  .ucard .ulab-row { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--text-2); margin: 12px 2px 6px; }
+  .ucard .clr { color: var(--blue-ink); font-weight: 600; }
+  .ucard .uinput { margin-bottom: 0; }
+  .ucard .ubtn { margin-top: 4px; }
+  .ucard .ustatus {
+    display: flex; align-items: center; gap: 8px; font-size: 12px; margin: 11px 0 2px; padding: 8px 10px;
+    border-radius: 9px; background: var(--amber-soft); color: var(--amber);
+  }
+  .ucard .ustatus .pill-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--amber); flex: none; }
+  .ucard .ubtn.warn { margin-top: 8px; }
+  .ucard .ubtn.primary { margin-top: 10px; }
+  .ucard.rowcard { display: flex; align-items: center; gap: 12px; }
+  .ucard.rowcard .ubtn { margin: 0; }
+
+  /* ---------- 2 连接页 ---------- */
+  .conn {
+    flex: 1; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(620px 340px at 50% 12%, #1e2029 0%, transparent 68%);
+  }
+  .conn-card { width: 64%; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; }
+  .cc-head { display: flex; align-items: center; gap: 12px; }
+  .cc-head .url { font-size: 11.5px; color: var(--text-3); margin-top: 3px; font-family: Consolas, ui-monospace, monospace; }
+  .conn-card .sec-lab { margin: 14px 2px 6px; }
+  .or { display: flex; align-items: center; gap: 10px; color: var(--text-3); font-size: 11.5px; margin: 13px 0 9px; }
+  .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .otp { display: flex; gap: 8px; }
+  .otp span {
+    flex: 1; height: 46px; border-radius: 10px; background: var(--inset); border: 1px solid var(--line-2);
+    display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 800;
+    color: var(--text); font-family: Consolas, ui-monospace, monospace;
+  }
+  .otp span.ph { color: #4E4F58; }
+  .otp span.sel { border-color: var(--blue); box-shadow: 0 0 0 2px rgba(59, 125, 255, .22); }
+  .cc-actions { display: flex; gap: 10px; margin-top: 14px; }
+  .cc-actions .ubtn { flex: 1; }
+  .cc-actions .ubtn.ghost { flex: 0 0 26%; }
+  .cc-hint { text-align: center; font-size: 11px; color: var(--text-3); margin-top: 10px; }
+
+  /* ---------- 模拟远程桌面 ---------- */
+  .desk {
+    position: absolute; inset: 0; overflow: hidden;
+    background:
+      radial-gradient(760px 480px at 76% 18%, #1b2740 0%, transparent 62%),
+      radial-gradient(620px 420px at 12% 92%, #1a2030 0%, transparent 60%),
+      #16171B;
+  }
+  .dwin {
+    position: absolute; left: 7%; top: 13%; width: 46%; border-radius: 10px; overflow: hidden;
+    background: #232329; border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(0, 0, 0, .5);
+  }
+  .dwin .bar { height: 24px; display: flex; align-items: center; gap: 5px; padding: 0 9px; background: #2B2B32; }
+  .dwin .bar i { width: 7px; height: 7px; border-radius: 50%; display: block; }
+  .dwin .bar i.r { background: #F06A5E; }
+  .dwin .bar i.y { background: #F5BD4F; }
+  .dwin .bar i.g { background: #4FCC7B; }
+  .dwin .bar .ttl { font-size: 10px; color: var(--text-3); margin-left: 6px; }
+  .dwin .body { padding: 14px 16px; font-size: 11.5px; color: #B9BAC3; line-height: 2; white-space: pre-line; }
+  .dwin .body b { color: var(--text); font-size: 12.5px; }
+  .dwin2 {
+    position: absolute; right: 8%; top: 22%; width: 28%; border-radius: 10px; overflow: hidden;
+    background: #212127; border: 1px solid var(--line); opacity: .85;
+  }
+  .dwin2 .bar { height: 20px; background: #2A2A31; }
+  .dwin2 .body { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+  .ln { height: 7px; border-radius: 4px; background: #32323A; }
+  .ln.a { width: 86%; } .ln.b { width: 62%; } .ln.c { width: 74%; }
+  .dtask {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 34px; background: rgba(15, 15, 18, .78);
+    display: flex; align-items: center; gap: 8px; padding: 0 12px;
+  }
+  .dtask .logo { width: 14px; height: 14px; border-radius: 4px; background: var(--blue); }
+  .dtask .ti { width: 18px; height: 18px; border-radius: 5px; background: #2E2E35; }
+  .dtask .clock { margin-left: auto; font-size: 10.5px; color: var(--text-2); }
+
+  .pill {
+    position: absolute; left: 16px; top: 14px; display: inline-flex; align-items: center; gap: 8px;
+    padding: 7px 12px; border-radius: 10px; background: rgba(24, 24, 28, .88); border: 1px solid var(--line);
+    font-size: 11.5px; color: #D6D7DE; backdrop-filter: blur(8px); z-index: 3;
+  }
+  .pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+  .pill b { font-weight: 700; color: #fff; }
+  .pill .sep { width: 1px; height: 11px; background: var(--line-2); }
+  .pill .mono { font-family: Consolas, ui-monospace, monospace; color: var(--text-2); }
+  .pill .fps { color: var(--green); font-weight: 700; }
+  .pill .gm { color: var(--blue-ink); background: var(--blue-soft); border-radius: 5px; padding: 1px 6px; font-weight: 700; font-size: 10.5px; }
+
+  .g-tip {
+    position: absolute; left: 16px; bottom: 46px; display: inline-flex; align-items: center; gap: 8px;
+    padding: 8px 12px; border-radius: 10px; background: rgba(24, 24, 28, .84); border: 1px solid var(--line);
+    font-size: 11px; color: var(--text-2); z-index: 3;
+  }
+  .g-tip b { color: var(--text); }
+  .g-tip .x { color: var(--text-3); display: flex; margin-left: 4px; }
+
+  .cursor {
+    position: absolute; width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff;
+    box-shadow: 0 0 0 2px rgba(59, 125, 255, .65), 0 2px 8px rgba(0, 0, 0, .5); z-index: 2;
+  }
+
+  /* =====================================================================
+     右侧边栏（核心参考 UU远程）
+     ===================================================================== */
+  /* 最右侧竖排图标栏 */
+  .rail {
+    position: absolute; top: 0; right: 0; bottom: 0; width: 54px; z-index: 7;
+    background: rgba(18, 18, 21, .88); border-left: 1px solid var(--line);
+    backdrop-filter: blur(10px);
+    display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0 12px;
+  }
+  .rail-item {
+    width: 46px; padding: 7px 0 5px; border-radius: 9px; display: flex; flex-direction: column;
+    align-items: center; gap: 4px; color: #C3C4CC; font-size: 9px; font-weight: 600; position: relative;
+  }
+  .rail-item .ic { width: 18px; height: 18px; }
+  .rail-item.active { color: #fff; background: rgba(255, 255, 255, .07); }
+  .rail-item.active::after {
+    content: ""; position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
+    width: 14px; height: 2px; border-radius: 2px; background: var(--blue);
+  }
+  .rail-item.danger { color: var(--red-ink); }
+  .rail-spacer { flex: 1; }
+
+  /* 展开的侧边面板 */
+  .side {
+    position: absolute; top: 0; right: 54px; bottom: 0; width: 300px; z-index: 6;
+    background: rgba(33, 33, 37, .97); border-left: 1px solid var(--line);
+    box-shadow: -18px 0 40px rgba(0, 0, 0, .35);
+    padding: 10px 11px 12px; display: flex; flex-direction: column; gap: 7px; overflow: hidden;
+  }
+  .side-hint { display: flex; align-items: center; gap: 6px; font-size: 10.5px; color: var(--amber); padding: 0 2px 1px; }
+  .side-hint .ic { width: 13px; height: 13px; }
+
+  .stiles { display: flex; gap: 6px; overflow: hidden; flex: none; }
+  .stile {
+    flex: none; width: 57px; height: 57px; border-radius: 11px; background: #3A3A40;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    color: #F0F1F4; font-size: 9.5px; font-weight: 600;
+  }
+  .stile .ic { width: 17px; height: 17px; }
+  .stile.blue { background: var(--blue); color: #fff; }
+  .stile.dim { background: #2E2E33; color: #74757C; }
+
+  .side-lab { font-size: 11.5px; color: #B7B8C0; margin: 2px 2px 0; }
+
+  .s-card { background: #38383E; border-radius: 12px; overflow: hidden; flex: none; }
+  .s-row { display: flex; align-items: center; gap: 9px; padding: 8px 10px; min-height: 42px; }
+  .s-row + .s-row { border-top: 1px solid rgba(255, 255, 255, .07); }
+  .s-ico {
+    width: 26px; height: 26px; border-radius: 7px; background: #4A4A52; color: #F2F3F5;
+    display: flex; align-items: center; justify-content: center; flex: none;
+    font-size: 12.5px; font-weight: 800;
+  }
+  .s-ico .ic { width: 15px; height: 15px; }
+  .s-row .t { font-size: 12.5px; font-weight: 700; color: var(--text); }
+  .s-row .ds { font-size: 10.5px; color: #B4B5BD; line-height: 1.55; margin-top: 2px; }
+  .s-row .val { font-size: 11px; color: var(--blue-ink); font-weight: 700; }
+  .s-row .uarrow { color: #9A9BA3; display: flex; align-items: center; }
+  .s-row .uarrow .ic { width: 15px; height: 15px; }
+
+  .pseg { display: flex; gap: 3px; background: #2A2A30; border-radius: 10px; padding: 3px; flex: none; }
+  .pseg span {
+    flex: 1; height: 31px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700; color: #C7C8D0;
+  }
+  .pseg span.on { background: var(--blue); color: #fff; }
+
+  .s-block { padding: 9px 10px; }
+  .s-block .lab { display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px; }
+  .s-block .name { font-size: 12px; font-weight: 700; color: var(--text); }
+  .s-block .sval { font-size: 10.5px; color: var(--blue-ink); font-weight: 700; }
+
+  .side-head { display: flex; align-items: center; gap: 8px; padding: 0 2px 2px; }
+  .side-head h3 { margin: 0; font-size: 15px; font-weight: 800; }
+  .side-head .sub { font-size: 10.5px; color: var(--text-3); }
+  .side-head .xbtn {
+    margin-left: auto; width: 24px; height: 24px; border-radius: 7px; background: #2E2E34;
+    display: flex; align-items: center; justify-content: center; color: #B5B6BE;
+  }
+  .side-head .xbtn .ic { width: 13px; height: 13px; }
+
+  /* 键盘面板 */
+  .s-input {
+    background: #2B2B31; border: 1px solid var(--line); border-radius: 10px; min-height: 64px;
+    padding: 8px 10px; display: flex; gap: 7px; font-size: 11px; color: #7F8089; line-height: 1.5;
+  }
+  .s-input .ic { width: 15px; height: 15px; color: #A0A1AA; margin-top: 1px; }
+  .s-btns { display: flex; gap: 7px; }
+  .s-btn {
+    height: 36px; border-radius: 9px; display: flex; align-items: center; justify-content: center; gap: 5px;
+    font-size: 11.5px; font-weight: 700; background: #38383E; color: #DDDEE4; padding: 0 10px;
+  }
+  .s-btn .ic { width: 14px; height: 14px; }
+  .s-btn.primary { background: var(--blue); color: #fff; flex: 1; }
+  .s-keygrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+  .s-key {
+    height: 38px; border-radius: 9px; background: #38383E; color: #E3E4EA;
+    display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 11.5px; font-weight: 700;
+  }
+  .s-key .ic { width: 14px; height: 14px; }
+  .tip-line { display: flex; align-items: flex-start; gap: 6px; font-size: 10px; color: var(--text-3); margin-top: auto; line-height: 1.5; padding: 0 2px; }
+  .tip-line .ic { width: 13px; height: 13px; margin-top: 1px; }
+
+  /* 快捷指令面板 */
+  .qgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .qsc { background: #38383E; border-radius: 10px; padding: 7px 8px 8px; }
+  .qsc .top { display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; color: #F0F1F4; }
+  .qsc .top .ic { width: 14px; height: 14px; color: var(--blue-ink); }
+  .qsc .keys { display: flex; gap: 4px; margin-top: 5px; flex-wrap: wrap; }
+
+  /* 显示/外设面板 */
+  .sumrow {
+    display: flex; align-items: center; gap: 7px; padding: 8px 10px; border-radius: 10px;
+    background: #38383E; font-size: 10.5px; color: #B4B5BD; flex: none;
+  }
+  .sumrow .ic { width: 13px; height: 13px; color: var(--blue-ink); }
+  .sumrow b { color: #fff; }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .qcard {
+    display: flex; align-items: center; gap: 6px; padding: 6px 7px; border-radius: 9px;
+    background: #44444B; border: 1px solid transparent;
+  }
+  .qcard .qdot {
+    width: 21px; height: 21px; border-radius: 6px; flex: none; display: flex; align-items: center; justify-content: center;
+    background: #52525A; color: #D8D9E0;
+  }
+  .qcard .qdot .ic { width: 12px; height: 12px; }
+  .qcard .qt { font-size: 10.5px; font-weight: 700; color: #E9EAEF; white-space: nowrap; }
+  .qcard .qd { font-size: 8.5px; color: #A3A4AC; margin-top: 1px; white-space: nowrap; }
+  .qcard.sel { background: rgba(59, 125, 255, .2); border-color: rgba(59, 125, 255, .65); }
+  .qcard.sel .qdot { background: var(--blue); color: #fff; }
+  .qcard.sel .qt { color: #fff; }
+  .qcard.sel .qd { color: var(--blue-ink); }
+
+  .qseg { display: flex; gap: 3px; background: #2A2A30; border-radius: 9px; padding: 3px; }
+  .qseg span {
+    flex: 1; border-radius: 7px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    height: 34px; font-size: 10.5px; font-weight: 700; color: #C7C8D0; line-height: 1.15;
+  }
+  .qseg span small { font-size: 8px; font-weight: 600; opacity: .7; margin-top: 1px; }
+  .qseg span.on { background: var(--blue); color: #fff; }
+  .qseg span.on small { opacity: .9; }
+
+  /* 游戏模式 */
+  .cap-badge {
+    position: absolute; right: 68px; top: 14px; display: inline-flex; align-items: center; gap: 7px;
+    padding: 7px 11px; border-radius: 10px; background: rgba(24, 24, 28, .88); border: 1px solid var(--line);
+    font-size: 11px; color: var(--text-2); z-index: 3;
+  }
+  .cap-badge .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--blue); }
+  .game-tip {
+    position: absolute; left: 16px; top: 54px; display: inline-flex; align-items: center; gap: 8px;
+    padding: 7px 11px; border-radius: 9px; background: rgba(24, 24, 28, .84); border: 1px solid var(--line);
+    font-size: 11px; color: var(--text-2); z-index: 3;
+  }
+  .game-tip b { color: var(--text); }
+  .game-tip .sep { width: 1px; height: 10px; background: var(--line-2); }
+  .game-tip .x { color: var(--text-3); display: flex; margin-left: 2px; }
+
+  .pad { position: absolute; left: 14px; right: 68px; bottom: 40px; display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; z-index: 4; }
+  .pad-block { background: rgba(32, 32, 36, .93); border: 1px solid var(--line); border-radius: 14px; padding: 8px; }
+  .pad-lab { font-size: 9.5px; color: var(--text-3); padding: 0 2px 5px; letter-spacing: .5px; }
+  .kcol { display: flex; flex-direction: column; gap: 6px; }
+  .krow { display: flex; gap: 6px; justify-content: center; }
+  .key {
+    min-width: 44px; height: 42px; padding: 0 10px; border-radius: 9px; background: #323238;
+    border: 1px solid rgba(255, 255, 255, .07); box-shadow: 0 2px 0 rgba(0, 0, 0, .45);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12.5px; font-weight: 700; color: #ECECF0;
+  }
+  .key.sel { background: var(--blue); border-color: transparent; color: #fff; box-shadow: 0 2px 0 #2052c4; }
+  .key.wide { min-width: 92px; }
+  .key.mouse { min-width: 60px; background: #3A3A42; }
+  .key.sm { min-width: 36px; height: 32px; padding: 0 7px; font-size: 11px; }
+
+  /* ---------- 确认清单 ---------- */
+  .checklist {
+    margin-top: 56px; padding: 24px 26px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line);
+  }
+  .checklist h2 { margin: 0 0 6px; font-size: 18px; }
+  .checklist p { margin: 0 0 16px; color: var(--text-2); font-size: 13px; }
+  .ck { display: flex; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+  .ck .box { width: 17px; height: 17px; border-radius: 5px; border: 1.5px solid #55565F; flex: none; margin-top: 2px; }
+  .ck .ct { font-size: 13.5px; color: var(--text); line-height: 1.6; }
+  .ck .ct small { display: block; color: var(--text-3); font-size: 12px; margin-top: 2px; }
+  .footer-note { text-align: center; color: var(--text-3); font-size: 12px; margin-top: 26px; }
+</style>
+</head>
+<body>
+
+<!-- ================== SVG 图标库 ================== -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-monitor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2.5"/><path d="M8 21h8M12 17v4"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/></symbol>
+    <symbol id="i-remote" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="15" height="11" rx="2"/><path d="M6 19h6M9 15v4"/><rect x="16" y="10" width="6" height="11" rx="1.6"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2.5"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h8l-1 8 11-12h-8l1-8z"/></symbol>
+    <symbol id="i-enter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 5v6a3 3 0 0 1-3 3H5"/><path d="m9 10-4 4 4 4"/></symbol>
+    <symbol id="i-mouse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="6"/><path d="M12 6.5V11"/></symbol>
+    <symbol id="i-wheel-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7.5v4"/><path d="m10 9.5 2-2 2 2"/></symbol>
+    <symbol id="i-wheel-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 12.5v4"/><path d="m10 14.5 2 2 2-2"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m11 18-6-6 6-6"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V21H3z"/><path d="M9 21v-7h6v7"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1-1"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+    <symbol id="i-power" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><path d="M12 2v10"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="i-clipboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></symbol>
+    <symbol id="i-scissors" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></symbol>
+    <symbol id="i-window" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 9h20"/></symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 15h3M1 9h3M1 15h3"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4 20-7z"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-check-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14 0M8.5 16a6 6 0 0 1 7 0M12 20h.01"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+    <symbol id="i-game" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10a5 5 0 0 1 4.9 6l-.7 3.4A3 3 0 0 1 16.4 18L15 16H9l-1.4 2a3 3 0 0 1-4.8-1.6L2.1 13A5 5 0 0 1 7 7z"/><path d="M7 11h4M9 9v4M15.5 10.5h.01M17.5 12.5h.01"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h9M19 6h1M4 12h1M11 12h9M4 18h7M17 18h3"/><circle cx="16" cy="6" r="2.2"/><circle cx="8" cy="12" r="2.2"/><circle cx="14" cy="18" r="2.2"/></symbol>
+    <symbol id="i-usb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V7"/><circle cx="12" cy="4" r="1.8"/><path d="M8 10h8M8 10l-2.5 3a2.2 2.2 0 0 0 3.5 2.7L12 13M16 10l2.5 3a2.2 2.2 0 0 1-3.5 2.7L12 13"/></symbol>
+  </defs>
+</svg>
+
+<div class="page">
+  <!-- ================= 头部 ================= -->
+  <div class="hero">
+    <div>
+      <h1>远控 App · UI 美改稿 <em>V3</em>（侧边栏版）</h1>
+      <p>
+        重新对照了你发的 <b>UU远程</b> 截图：控制页是<b>右侧竖排图标栏 + 点开后的右侧边栏面板</b>，不是底部工具栏 / 居中弹窗。<br>
+        这版按侧边栏结构重做：最右竖排图标栏（操作/键盘/快捷/显示/断开），点「操作」从右侧滑出面板（顶部大瓦片 + 分组卡片 + 开关 + 分段控件 + 列表行）。<br>
+        仍是<b>预览稿（还没改 App）</b>，你确认后我再改代码。
+      </p>
+    </div>
+    <div class="badge"><span class="dot"></span>预览稿 · 未改 App · 待你确认</div>
+  </div>
+
+  <div class="tokens">
+    <div class="token"><span class="sw-box" style="background:#18181B"></span>石墨底 #18181B</div>
+    <div class="token"><span class="sw-box" style="background:#2A2A2F"></span>卡片 #2A2A2F</div>
+    <div class="token"><span class="sw-box" style="background:#3B7DFF"></span>主色蓝 #3B7DFF</div>
+    <div class="token"><span class="sw-box" style="background:rgba(59,125,255,.2);border:1px solid rgba(59,125,255,.55)"></span>蓝色选中态</div>
+    <div class="token"><span class="sw-box" style="background:#F05A54"></span>警示红 #F05A54</div>
+    <div class="token">右侧竖排图标栏 54px + 展开侧边面板 ≈300px</div>
+  </div>
+
+  <div class="toc">
+    <a href="#p1">1 首页</a>
+    <a href="#p2">2 连接页</a>
+    <a href="#p3">3 控制页（图标栏）</a>
+    <a href="#p4">4 操作侧边栏</a>
+    <a href="#p5">5 键盘侧边栏</a>
+    <a href="#p6">6 快捷指令侧边栏</a>
+    <a href="#p7">7 显示/外设侧边栏</a>
+    <a href="#p8">8 游戏模式</a>
+    <a href="#check">确认清单</a>
+  </div>
+
+  <!-- ================= 1 首页 ================= -->
+  <section class="mock" id="p1">
+    <div class="sec-head"><span class="num">1</span><h2>首页（App 启动页）</h2><span class="tag mod">石墨 + 亮蓝</span><span class="sub">横屏双栏 · 扁平卡片</span></div>
+    <div class="tablet"><div class="screen">
+      <div class="home">
+        <div class="home-left">
+          <div class="brand">
+            <div class="brand-mark"><svg><use href="#i-remote"/></svg></div>
+            <div>
+              <div class="name">REMOTE LINK</div>
+              <div class="sub">远程协助手机与电脑</div>
+            </div>
+          </div>
+          <h1>远程<br><em>控制</em></h1>
+          <p>控制别人的设备，或把本机共享给信任的人。<br>低延迟画面 · 完整键鼠 · 游戏模式。</p>
+          <div class="status-strip">
+            <span class="dot"></span>准备就绪
+            <span class="st">未开启被控</span>
+          </div>
+        </div>
+
+        <div class="home-right">
+          <div class="ucard">
+            <div class="ucard-head">
+              <div class="ubox"><svg class="ic lg"><use href="#i-monitor"/></svg></div>
+              <div class="grow">
+                <div class="ut">控制其他设备</div>
+                <div class="uds">输入对方配对码，操作对方的电脑或手机</div>
+              </div>
+            </div>
+            <div class="ulab-row"><span>服务器地址</span><span class="clr">清空历史</span></div>
+            <div class="uinput"><svg class="ic sm"><use href="#i-globe"/></svg><span>wss://your-server.example.com:3000</span></div>
+            <div class="ubtn primary"><svg class="ic"><use href="#i-zap"/></svg>控制其他设备</div>
+          </div>
+
+          <div class="ucard">
+            <div class="ucard-head">
+              <div class="ubox"><svg class="ic lg"><use href="#i-shield"/></svg></div>
+              <div class="grow">
+                <div class="ut">让别人远程控制这台设备</div>
+                <div class="uds">开启后把这台设备共享给对方操作</div>
+              </div>
+            </div>
+            <div class="ustatus"><span class="pill-dot"></span>无障碍服务未开启（点击下方按钮开启）</div>
+            <div class="ubtn warn"><svg class="ic"><use href="#i-shield"/></svg>开启无障碍服务</div>
+            <div class="ubtn primary"><svg class="ic"><use href="#i-power"/></svg>开始远程控制</div>
+          </div>
+
+          <div class="ucard rowcard">
+            <div class="ubox sm"><svg class="ic"><use href="#i-lock"/></svg></div>
+            <div class="grow">
+              <div class="ut">信任已链接设备</div>
+              <div class="uds">永久链接过的设备再次连接时无需确认</div>
+            </div>
+            <div class="sw on"></div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+    <div class="notes">
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>石墨深灰 + 亮蓝</b>：去掉深空墨蓝 / 冰蓝渐变 / 玻璃质感，改成 UU 那种纯色深灰卡片 + 纯蓝主按钮。</span></div>
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>扁平卡片</b>：两张角色卡片（#2A2A2F），图标方块 + 标题 + 说明 + 按钮；服务器地址是深色内嵌输入框。</span></div>
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>UU 式滑动开关</b>：「信任已链接设备」用蓝色滑动开关；无障碍提醒是暖黄文字条。</span></div>
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>布局不变</b>：仍是横屏双栏，只换视觉语言，功能一个不少。</span></div>
+    </div>
+  </section>
+
+  <!-- ================= 2 连接页 ================= -->
+  <section class="mock" id="p2">
+    <div class="sec-head"><span class="num">2</span><h2>连接页（控制端）</h2><span class="tag mod">石墨 + 亮蓝</span><span class="sub">居中卡片 · 分组设备列表 · OTP 蓝框</span></div>
+    <div class="tablet"><div class="screen">
+      <div class="conn">
+        <div class="conn-card">
+          <div class="cc-head">
+            <div class="ubox blue"><svg class="ic lg"><use href="#i-remote"/></svg></div>
+            <div>
+              <div class="ut">控制远程设备</div>
+              <div class="url">wss://your-server.example.com:3000</div>
+            </div>
+          </div>
+
+          <div class="sec-lab">我的设备</div>
+          <div class="group">
+            <div class="urow">
+              <div class="ubox sm"><svg class="ic"><use href="#i-monitor"/></svg></div>
+              <div class="grow">
+                <div class="ut" style="font-size:14px">DEMO-PC</div>
+                <div class="uds" style="margin-top:2px">已链接 · 点击直连</div>
+              </div>
+              <div class="go">直连 <svg class="ic sm"><use href="#i-chev"/></svg></div>
+            </div>
+            <div class="urow">
+              <div class="ubox sm muted"><svg class="ic"><use href="#i-phone"/></svg></div>
+              <div class="grow">
+                <div class="ut" style="font-size:14px;color:#A0A1AA">备用手机</div>
+                <div class="uds" style="margin-top:2px;color:#6E6F78">离线 · 长按可解绑</div>
+              </div>
+              <div class="go off">直连</div>
+            </div>
+          </div>
+
+          <div class="or"><span>或输入 6 位配对码</span></div>
+          <div class="otp">
+            <span>6</span><span>4</span><span>9</span><span class="sel"></span><span class="ph">-</span><span class="ph">-</span>
+          </div>
+
+          <div class="cc-actions">
+            <div class="ubtn primary"><svg class="ic"><use href="#i-link"/></svg>连接</div>
+            <div class="ubtn ghost">取消</div>
+          </div>
+          <div class="cc-hint">等待连接 · wss://your-server.example.com:3000</div>
+        </div>
+      </div>
+    </div></div>
+    <div class="notes">
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>卡片居中</b>：深灰面板（#202024）+ 细描边，标题图标方块改蓝色强调。</span></div>
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>分组设备列表</b>：设备行之间有细分隔线，右侧「直连 ›」蓝色文字。</span></div>
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>配对码格</b>：深色格子 + 当前输入格蓝色描边；连接（蓝）/ 取消（灰）。</span></div>
+    </div>
+  </section>
+
+  <!-- ================= 3 控制页（仅右侧图标栏） ================= -->
+  <section class="mock" id="p3">
+    <div class="sec-head"><span class="num">3</span><h2>控制页 · 右侧图标栏（侧栏收起）</h2><span class="tag key">核心参考</span><span class="sub">全屏画面 + 最右竖排图标栏</span></div>
+    <div class="tablet"><div class="screen">
+      <div class="desk">
+        <div class="dwin">
+          <div class="bar"><i class="r"></i><i class="y"></i><i class="g"></i><span class="ttl">远程桌面（示意）</span></div>
+          <div class="body"><b>实际运行时这里显示电脑画面</b>
+· 轻点 = 左键，长按 = 右键
+· 拖动 = 移动 / 拖拽，双指 = 滚轮
+· 点最右侧图标栏的「操作」滑出侧边面板</div>
+        </div>
+        <div class="dwin2">
+          <div class="bar"></div>
+          <div class="body"><div class="ln a"></div><div class="ln b"></div><div class="ln c"></div><div class="ln a"></div><div class="ln b"></div></div>
+        </div>
+        <div class="dtask"><span class="logo"></span><span class="ti"></span><span class="ti"></span><span class="ti"></span><span class="clock">14:32</span></div>
+      </div>
+
+      <div class="pill">
+        <span class="dot"></span><b>DEMO-PC</b>
+        <span class="sep"></span><span class="mono">1920×1080</span>
+        <span class="sep"></span><span class="fps">FPS 30</span>
+        <span class="mono">· 5.5 Mbps</span>
+      </div>
+
+      <div class="g-tip">
+        <span><b>轻点</b> 左键</span><span>·</span><span><b>长按</b> 右键</span><span>·</span><span><b>拖动</b> 移动</span><span>·</span><span><b>双指</b> 滚轮</span>
+        <span class="x"><svg class="ic sm"><use href="#i-x"/></svg></span>
+      </div>
+
+      <div class="cursor" style="left:52%;top:52%"></div>
+
+      <!-- 最右竖排图标栏（参考 UU远程 右边缘） -->
+      <div class="rail">
+        <div class="rail-item"><svg class="ic"><use href="#i-sliders"/></svg><span>操作</span></div>
+        <div class="rail-item"><svg class="ic"><use href="#i-keyboard"/></svg><span>键盘</span></div>
+        <div class="rail-item"><svg class="ic"><use href="#i-zap"/></svg><span>快捷</span></div>
+        <div class="rail-item"><svg class="ic"><use href="#i-monitor"/></svg><span>显示</span></div>
+        <div class="rail-spacer"></div>
+        <div class="rail-item danger"><svg class="ic"><use href="#i-power"/></svg><span>断开</span></div>
+      </div>
+    </div></div>
+    <div class="notes">
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>侧边栏结构（关键修正）</b>：参考截图，控制页不再是底部工具栏 / 右下悬浮球，而是<b>右侧贴着屏幕边缘的一列竖排图标</b>，画面保持全屏。</span></div>
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>图标栏项目</b>：按我们 App 的功能映射——操作（滑块）、键盘、快捷（快捷指令）、显示（画质设置），底部单独一个红色「断开」。</span></div>
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>选中态</b>：当前打开的面板对应图标变白 + 底部一条蓝色短横线（对应截图「操作」下方的蓝线）。</span></div>
+    </div>
+  </section>
+
+  <!-- ================= 4 操作侧边栏（核心，1:1 参考截图） ================= -->
+  <section class="mock" id="p4">
+    <div class="sec-head"><span class="num">4</span><h2>控制页 · 点开「操作」→ 右侧边栏面板</h2><span class="tag key">1:1 参考截图</span><span class="sub">大瓦片行 + 分组卡片 + 开关 + 分段控件 + 列表行</span></div>
+    <div class="tablet"><div class="screen">
+      <div class="desk">
+        <div class="dwin" style="left:5%;top:14%;width:44%">
+          <div class="bar"><i class="r"></i><i class="y"></i><i class="g"></i><span class="ttl">远程桌面（示意）</span></div>
+          <div class="body"><b>左侧仍是完整远程画面</b>
+右侧滑出操作面板后，画面只被盖住右边一小条
+· 点图标栏其他项切换面板
+· 再点一次「操作」或点 × 收起</div>
+        </div>
+        <div class="dtask" style="right:54px"><span class="logo"></span><span class="ti"></span><span class="ti"></span><span class="ti"></span><span class="clock">14:32</span></div>
+      </div>
+
+      <!-- 展开的侧边面板 -->
+      <div class="side">
+        <div class="side-hint"><svg class="ic"><use href="#i-shield"/></svg><span>隐私安全状态需关注</span></div>
+
+        <div class="stiles">
+          <div class="stile"><svg class="ic"><use href="#i-logout"/></svg><span>退出远程</span></div>
+          <div class="stile"><svg class="ic"><use href="#i-keyboard"/></svg><span>键盘输入</span></div>
+          <div class="stile"><svg class="ic"><use href="#i-zap"/></svg><span>快捷指令</span></div>
+          <div class="stile blue"><svg class="ic"><use href="#i-game"/></svg><span>游戏模式</span></div>
+          <div class="stile"><svg class="ic"><use href="#i-grid"/></svg><span>更多</span></div>
+        </div>
+
+        <div class="side-lab">操作</div>
+
+        <div class="s-card">
+          <div class="s-row">
+            <div class="s-ico">A</div>
+            <div class="grow t">启用虚拟按键</div>
+            <div class="sw on"></div>
+          </div>
+        </div>
+
+        <div class="pseg">
+          <span class="on">屏幕触控</span>
+          <span>鼠标指针</span>
+        </div>
+
+        <div class="s-card">
+          <div class="s-row" style="min-height:60px">
+            <div class="grow">
+              <div class="t">游戏模式</div>
+              <div class="ds">相对鼠标，按下即左键；外接鼠标自动捕获，适合 FPS、动作游戏时开启。</div>
+            </div>
+            <div class="sw"></div>
+          </div>
+          <div class="s-row" style="min-height:36px">
+            <div class="grow">
+              <div class="lab" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
+                <span class="t">鼠标灵敏度</span><span class="val">1.5x</span>
+              </div>
+              <div class="slider">
+                <div class="track"></div><div class="fill" style="width:40%"></div><div class="knob" style="left:calc(40% - 9px)"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="s-card">
+          <div class="s-row"><div class="s-ico"><svg class="ic"><use href="#i-monitor"/></svg></div><div class="grow t">显示</div><div class="uarrow"><svg class="ic"><use href="#i-chev"/></svg></div></div>
+          <div class="s-row"><div class="s-ico"><svg class="ic"><use href="#i-shield"/></svg></div><div class="grow t">安全</div><div class="uarrow"><svg class="ic"><use href="#i-chev"/></svg></div></div>
+          <div class="s-row"><div class="s-ico"><svg class="ic"><use href="#i-usb"/></svg></div><div class="grow t">外设</div><div class="uarrow"><svg class="ic"><use href="#i-chev"/></svg></div></div>
+          <div class="s-row"><div class="s-ico"><svg class="ic"><use href="#i-grid"/></svg></div><div class="grow t">更多</div><div class="uarrow"><svg class="ic"><use href="#i-chev"/></svg></div></div>
+        </div>
+
+        <div class="s-card">
+          <div class="s-row"><div class="s-ico"><svg class="ic"><use href="#i-grid"/></svg></div><div class="grow t">系统快捷操作</div><div class="uarrow"><svg class="ic"><use href="#i-chev"/></svg></div></div>
+        </div>
+      </div>
+
+      <!-- 最右图标栏：操作 选中 -->
+      <div class="rail">
+        <div class="rail-item active"><svg class="ic"><use href="#i-sliders"/></svg><span>操作</span></div>
+        <div class="rail-item"><svg class="ic"><use href="#i-keyboard"/></svg><span>键盘</span></div>
+        <div class="rail-item"><svg class="ic"><use href="#i-zap"/></svg><span>快捷</span></div>
+        <div class="rail-item"><svg class="ic"><use href="#i-monitor"/></svg><span>显示</span></div>
+        <div class="rail-spacer"></div>
+        <div class="rail-item danger"><svg class="ic"><use href="#i-power"/></svg><span>断开</span></div>
+      </div>
+    </div></div>
+    <div class="notes">
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>对照截图逐块还原</b>：顶部琥珀色安全提示行 → 大瓦片横排行（第 5 个瓦片在右缘露出一截，可横向滑动）→「操作」小标题 → 开关卡片 → 蓝/灰分段控件 → 带说明文字的开关卡片 → 4 行分组列表 →「系统快捷操作」单行卡片。</span></div>
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>功能映射（不抄无关功能）</b>：瓦片 = 退出远程 / 键盘输入 / 快捷指令 / 游戏模式（蓝色高亮表示开启）/ 更多；分段控件 = 屏幕触控（普通）↔ 鼠标指针（游戏相对指针）；「显示 / 安全 / 外设 / 更多」分别打开清晰度、永久链接、鼠标灵敏度/外设、其他；「系统快捷操作」打开快捷指令面板。</span></div>
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>新增小开关</b>：「启用虚拟按键」= 游戏模式下是否显示底部虚拟键盘（可勾选，默认开）；「游戏模式」开关沿用现有设置；鼠标灵敏度直接放在面板里可调。</span></div>
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>面板材质</b>：深灰半透明面板 + 稍亮一级的卡片（#38383E）+ 细分隔线，最右图标栏半透明压在画面上，和截图一致。</span></div>
+    </div>
+  </section>
+
+  <!-- ================= 5 键盘侧边栏 ================= -->
+  <section class="mock" id="p5">
+    <div class="sec-head"><span class="num">5</span><h2>侧边栏 · 键盘面板（打字）</h2><span class="tag mod">右侧滑出</span><span class="sub">图标栏「键盘」选中 · 输入 + 快捷键</span></div>
+    <div class="tablet"><div class="screen">
+      <div class="desk">
+        <div class="dwin" style="left:5%;top:14%;width:44%">
+          <div class="bar"><i class="r"></i><i class="y"></i><i class="g"></i><span class="ttl">远程桌面（示意）</span></div>
+          <div class="body"><b>打字时右侧滑出键盘面板</b>
+不再从底部弹出抽屉 / 盖住下半屏</div>
+        </div>
+        <div class="dtask" style="right:54px"><span class="logo"></span><span class="ti"></span><span class="ti"></span><span class="ti"></span><span class="clock">14:32</span></div>
+      </div>
+
+      <div class="side">
+        <div class="side-head">
+          <h3>键盘</h3><span class="sub">打字 · 实时发送</span>
+          <div class="xbtn"><svg class="ic"><use href="#i-x"/></svg></div>
+        </div>
+        <div class="s-input">
+          <svg class="ic"><use href="#i-keyboard"/></svg>
+          <span>直接打字，内容会实时发送到电脑（支持中文输入法）</span>
+        </div>
+        <div class="s-btns">
+          <div class="s-btn primary"><svg class="ic"><use href="#i-send"/></svg>发送</div>
+          <div class="s-btn"><svg class="ic"><use href="#i-trash"/></svg>清空</div>
+          <div class="s-btn">收起</div>
+        </div>
+        <div class="side-lab" style="margin-top:3px">快捷按键</div>
+        <div class="s-keygrid">
+          <div class="s-key">Esc</div>
+          <div class="s-key">Tab</div>
+          <div class="s-key"><svg class="ic"><use href="#i-enter"/></svg>回车</div>
+          <div class="s-key">退格</div>
+          <div class="s-key">↑</div>
+          <div class="s-key">↓</div>
+          <div class="s-key">←</div>
+          <div class="s-key">→</div>
+        </div>
+        <div class="tip-line"><svg class="ic"><use href="#i-info"/></svg>打字内容实时发送；收起面板后画面恢复全屏，虚拟按键只在游戏模式显示</div>
+      </div>
+
+      <div class="rail">
+        <div class="rail-item"><svg class="ic"><use href="#i-sliders"/></svg><span>操作</span></div>
+        <div class="rail-item active"><svg class="ic"><use href="#i-keyboard"/></svg><span>键盘</span></div>
+        <div class="rail-item"><svg class="ic"><use href="#i-zap"/></svg><span>快捷</span></div>
+        <div class="rail-item"><svg class="ic"><use href="#i-monitor"/></svg><span>显示</span></div>
+        <div class="rail-spacer"></div>
+        <div class="rail-item danger"><svg class="ic"><use href="#i-power"/></svg><span>断开</span></div>
+      </div>
+    </div></div>
+    <div class="notes">
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>也是侧边栏</b>：打字面板从右侧滑出（宽 300px），左边保留大部分远程画面，不再用底部抽屉盖住画面。</span></div>
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>内容不变</b>：输入框 + 发送（蓝）/ 清空 / 收起 + Esc、Tab、回车、退格、方向键 8 个快捷按键，改成 4 列圆角瓦片。</span></div>
+    </div>
+  </section>
+
+  <!-- ================= 6 快捷指令侧边栏 ================= -->
+  <section class="mock" id="p6">
+    <div class="sec-head"><span class="num">6</span><h2>侧边栏 · 快捷指令面板</h2><span class="tag mod">右侧滑出</span><span class="sub">2 列卡片 · 12 个预制组合键</span></div>
+    <div class="tablet"><div class="screen">
+      <div class="desk">
+        <div class="dwin" style="left:5%;top:14%;width:44%">
+          <div class="bar"><i class="r"></i><i class="y"></i><i class="g"></i><span class="ttl">远程桌面（示意）</span></div>
+          <div class="body"><b>没有键盘时也能一键按组合键</b>
+点图标栏「快捷」或操作面板里的「系统快捷操作」打开</div>
+        </div>
+        <div class="dtask" style="right:54px"><span class="logo"></span><span class="ti"></span><span class="ti"></span><span class="ti"></span><span class="clock">14:32</span></div>
+      </div>
+
+      <div class="side">
+        <div class="side-head">
+          <h3>快捷指令</h3><span class="sub">点一下发到电脑</span>
+          <div class="xbtn"><svg class="ic"><use href="#i-x"/></svg></div>
+        </div>
+        <div class="qgrid">
+          <div class="qsc"><div class="top"><svg class="ic"><use href="#i-copy"/></svg><span>复制</span></div><div class="keys"><span class="kb">Ctrl</span><span class="kb">C</span></div></div>
+          <div class="qsc"><div class="top"><svg class="ic"><use href="#i-clipboard"/></svg><span>粘贴</span></div><div class="keys"><span class="kb">Ctrl</span><span class="kb">V</span></div></div>
+          <div class="qsc"><div class="top"><svg class="ic"><use href="#i-scissors"/></svg><span>剪切</span></div><div class="keys"><span class="kb">Ctrl</span><span class="kb">X</span></div></div>
+          <div class="qsc"><div class="top"><svg class="ic"><use href="#i-undo"/></svg><span>撤销</span></div><div class="keys"><span class="kb">Ctrl</span><span class="kb">Z</span></div></div>
+          <div class="qsc"><div class="top"><svg class="ic"><use href="#i-check"/></svg><span>全选</span></div><div class="keys"><span class="kb">Ctrl</span><span class="kb">A</span></div></div>
+          <div class="qsc"><div class="top"><svg class="ic"><use href="#i-save"/></svg><span>保存</span></div><div class="keys"><span class="kb">Ctrl</span><span class="kb">S</span></div></div>
+          <div class="qsc"><div class="top"><svg class="ic"><use href="#i-search"/></svg><span>查找</span></div><div class="keys"><span class="kb">Ctrl</span><span class="kb">F</span></div></div>
+          <div class="qsc"><div class="top"><svg class="ic"><use href="#i-refresh"/></svg><span>刷新</span></div><div class="keys"><span class="kb">F5</span></div></div>
+          <div class="qsc"><div class="top"><svg class="ic"><use href="#i-layers"/></svg><span>切窗口</span></div><div class="keys"><span class="kb">Alt</span><span class="kb">Tab</span></div></div>
+          <div class="qsc"><div class="top"><svg class="ic"><use href="#i-window"/></svg><span>显示桌面</span></div><div class="keys"><span class="kb">Win</span><span class="kb">D</span></div></div>
+          <div class="qsc"><div class="top"><svg class="ic"><use href="#i-cpu"/></svg><span>任务管理</span></div><div class="keys"><span class="kb">Ctrl</span><span class="kb">Shift</span><span class="kb">Esc</span></div></div>
+          <div class="qsc"><div class="top"><svg class="ic"><use href="#i-x"/></svg><span>关闭窗口</span></div><div class="keys"><span class="kb">Alt</span><span class="kb">F4</span></div></div>
+        </div>
+        <div class="tip-line" style="margin-top:auto"><svg class="ic"><use href="#i-info"/></svg>一键发送常用组合键到电脑，不用打开键盘也能按</div>
+      </div>
+
+      <div class="rail">
+        <div class="rail-item"><svg class="ic"><use href="#i-sliders"/></svg><span>操作</span></div>
+        <div class="rail-item"><svg class="ic"><use href="#i-keyboard"/></svg><span>键盘</span></div>
+        <div class="rail-item active"><svg class="ic"><use href="#i-zap"/></svg><span>快捷</span></div>
+        <div class="rail-item"><svg class="ic"><use href="#i-monitor"/></svg><span>显示</span></div>
+        <div class="rail-spacer"></div>
+        <div class="rail-item danger"><svg class="ic"><use href="#i-power"/></svg><span>断开</span></div>
+      </div>
+    </div></div>
+    <div class="notes">
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>2 列卡片网格</b>：侧边栏宽度内排 2 列 × 6 行，每张卡片 = 浅蓝图标 + 名称 + 深灰键帽标签（Ctrl / C）。</span></div>
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>12 个预制键全保留</b>：复制、粘贴、剪切、撤销、全选、保存、查找、刷新、切窗口、显示桌面、任务管理、关闭窗口。</span></div>
+    </div>
+  </section>
+
+  <!-- ================= 7 显示/外设侧边栏 ================= -->
+  <section class="mock" id="p7">
+    <div class="sec-head"><span class="num">7</span><h2>侧边栏 · 显示 / 外设面板</h2><span class="tag mod">右侧滑出</span><span class="sub">清晰度分段 · 帧率/灵敏度滑块 · 码率卡片</span></div>
+    <div class="tablet"><div class="screen">
+      <div class="desk">
+        <div class="dwin" style="left:5%;top:14%;width:44%">
+          <div class="bar"><i class="r"></i><i class="y"></i><i class="g"></i><span class="ttl">远程桌面（示意）</span></div>
+          <div class="body"><b>点操作面板里的「显示」进入</b>
+清晰度、帧率、码率、灵敏度都在这里调
+调完点 × 收起即可</div>
+        </div>
+        <div class="dtask" style="right:54px"><span class="logo"></span><span class="ti"></span><span class="ti"></span><span class="ti"></span><span class="clock">14:32</span></div>
+      </div>
+
+      <div class="side">
+        <div class="side-head">
+          <h3>显示</h3><span class="sub">画面与外设</span>
+          <div class="xbtn"><svg class="ic"><use href="#i-x"/></svg></div>
+        </div>
+
+        <div class="sumrow"><svg class="ic"><use href="#i-check-circle"/></svg><span>当前：<b>1920 × 1080 · 30fps · 码率上限 5.5 Mbps</b></span></div>
+
+        <div class="side-lab">画面</div>
+        <div class="s-card">
+          <div class="s-block">
+            <div class="lab"><span class="name">清晰度</span><span class="sval">高清 1920</span></div>
+            <div class="qseg">
+              <span>流畅<small>1280</small></span>
+              <span>标清<small>1600</small></span>
+              <span class="on">高清<small>1920</small></span>
+              <span>超清<small>2560</small></span>
+              <span>原画<small>3840</small></span>
+            </div>
+          </div>
+          <div style="height:1px;background:rgba(255,255,255,.07)"></div>
+          <div class="s-block">
+            <div class="lab"><span class="name">帧率</span><span class="sval">30 帧/秒</span></div>
+            <div class="slider"><div class="track"></div><div class="fill" style="width:50%"></div><div class="knob" style="left:calc(50% - 9px)"></div></div>
+            <div class="slider-marks"><span>1</span><span class="rec">30 推荐</span><span>60</span></div>
+          </div>
+          <div style="height:1px;background:rgba(255,255,255,.07)"></div>
+          <div class="s-block">
+            <div class="lab"><span class="name">码率上限（清晰度）</span><span class="sval">6 Mbps</span></div>
+            <div class="grid2">
+              <div class="qcard"><span class="qdot"><svg class="ic"><use href="#i-wifi"/></svg></span><div><div class="qt">均衡 · 3M</div><div class="qd">省流 / 手机热点</div></div></div>
+              <div class="qcard sel"><span class="qdot"><svg class="ic"><use href="#i-check"/></svg></span><div><div class="qt">清晰 · 6M</div><div class="qd">1080p 推荐</div></div></div>
+              <div class="qcard"><span class="qdot"><svg class="ic"><use href="#i-zap"/></svg></span><div><div class="qt">极清 · 10M</div><div class="qd">2K / 4K 流畅</div></div></div>
+              <div class="qcard"><span class="qdot"><svg class="ic"><use href="#i-target"/></svg></span><div><div class="qt">原画级 · 15M</div><div class="qd">4K 原画最佳</div></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="side-lab">外设</div>
+        <div class="s-card">
+          <div class="s-block">
+            <div class="lab"><span class="name">鼠标灵敏度（游戏模式）</span><span class="sval">1.5x</span></div>
+            <div class="slider"><div class="track"></div><div class="fill" style="width:40%"></div><div class="knob" style="left:calc(40% - 9px)"></div></div>
+            <div class="slider-marks"><span>0.5x</span><span>1.5x</span><span>3.0x</span></div>
+          </div>
+        </div>
+
+        <div class="tip-line"><svg class="ic"><use href="#i-info"/></svg>改档位实时生效：被控端按新参数自动重启编码（约 0.5 秒）</div>
+      </div>
+
+      <div class="rail">
+        <div class="rail-item"><svg class="ic"><use href="#i-sliders"/></svg><span>操作</span></div>
+        <div class="rail-item"><svg class="ic"><use href="#i-keyboard"/></svg><span>键盘</span></div>
+        <div class="rail-item"><svg class="ic"><use href="#i-zap"/></svg><span>快捷</span></div>
+        <div class="rail-item active"><svg class="ic"><use href="#i-monitor"/></svg><span>显示</span></div>
+        <div class="rail-spacer"></div>
+        <div class="rail-item danger"><svg class="ic"><use href="#i-power"/></svg><span>断开</span></div>
+      </div>
+    </div></div>
+    <div class="notes">
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>子页面也在侧栏里</b>：点「显示」后同一个侧边栏切换成显示设置内容（带标题 + ×），不再弹居中大卡片。</span></div>
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>蓝色分段清晰度</b>：5 档做成 UU 同款蓝块分段条；帧率/灵敏度是蓝轨白点滑块；码率 2×2 卡片选中态蓝底蓝描边。</span></div>
+    </div>
+  </section>
+
+  <!-- ================= 8 游戏模式 ================= -->
+  <section class="mock" id="p8">
+    <div class="sec-head"><span class="num">8</span><h2>控制页 · 游戏模式（侧栏收起 + 虚拟按键）</h2><span class="tag mod">虚拟按键</span><span class="sub">右侧图标栏保留 · 三区块深灰键盘</span></div>
+    <div class="tablet"><div class="screen">
+      <div class="desk">
+        <div class="dwin" style="left:5%;top:12%;width:44%">
+          <div class="bar"><i class="r"></i><i class="y"></i><i class="g"></i><span class="ttl">游戏画面（示意）</span></div>
+          <div class="body"><b>游戏模式（示意）</b>
+· 手指按下 = 左键按下（零延迟开火）
+· 拖动 = 视角 / 移动
+· 双指 = 滚轮（自动撤销左键）
+· 右键用下方「右键」键 / 外接鼠标右键</div>
+        </div>
+        <div class="dtask" style="right:54px"><span class="logo"></span><span class="ti"></span><span class="ti"></span><span class="ti"></span><span class="clock">14:32</span></div>
+      </div>
+
+      <div class="pill">
+        <span class="dot"></span><b>DEMO-PC</b>
+        <span class="sep"></span><span class="gm">游戏模式</span>
+        <span class="sep"></span><span class="mono">1920×1080</span>
+        <span class="sep"></span><span class="fps">FPS 30</span>
+        <span class="mono">· 5.5 Mbps</span>
+      </div>
+      <div class="cap-badge"><span class="dot"></span>鼠标已捕获 · 按 Esc 或打开面板释放</div>
+
+      <div class="game-tip">
+        <span><b>按下</b> = 左键</span><span class="sep"></span>
+        <span><b>拖动</b> = 视角</span><span class="sep"></span>
+        <span><b>双指</b> = 滚轮</span>
+        <span class="x"><svg class="ic sm"><use href="#i-x"/></svg></span>
+      </div>
+
+      <div class="pad">
+        <div class="pad-block">
+          <div class="pad-lab">移动</div>
+          <div class="kcol">
+            <div class="krow"><div class="key sel">W</div></div>
+            <div class="krow"><div class="key">A</div><div class="key">S</div><div class="key">D</div></div>
+          </div>
+        </div>
+
+        <div class="pad-block">
+          <div class="pad-lab">动作</div>
+          <div class="kcol">
+            <div class="krow"><div class="key">Shift</div><div class="key wide">空格</div><div class="key">Ctrl</div></div>
+            <div class="krow"><div class="key">Q</div><div class="key sel">E</div><div class="key">R</div><div class="key">F</div></div>
+          </div>
+        </div>
+
+        <div class="pad-block">
+          <div class="pad-lab">鼠标 / 数字键</div>
+          <div class="kcol">
+            <div class="krow"><div class="key mouse">左键</div><div class="key mouse">右键</div></div>
+            <div class="krow">
+              <div class="key sm">1</div><div class="key sm">2</div><div class="key sm">3</div><div class="key sm">4</div>
+              <div class="key sm">Esc</div><div class="key sm">Tab</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="rail">
+        <div class="rail-item active"><svg class="ic"><use href="#i-sliders"/></svg><span>操作</span></div>
+        <div class="rail-item"><svg class="ic"><use href="#i-keyboard"/></svg><span>键盘</span></div>
+        <div class="rail-item"><svg class="ic"><use href="#i-zap"/></svg><span>快捷</span></div>
+        <div class="rail-item"><svg class="ic"><use href="#i-monitor"/></svg><span>显示</span></div>
+        <div class="rail-spacer"></div>
+        <div class="rail-item danger"><svg class="ic"><use href="#i-power"/></svg><span>断开</span></div>
+      </div>
+    </div></div>
+    <div class="notes">
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>游戏模式布局</b>：侧边栏收起，只保留右侧竖排图标栏；虚拟键盘三区块避开右下图标栏，画面区域足够大。</span></div>
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>统一灰蓝</b>：三块深灰底板 + 扁平键帽，只按下的键变纯蓝；游戏模式在状态条和「操作」面板里都有蓝色标识。</span></div>
+      <div class="note"><svg class="ic"><use href="#i-info"/></svg><span><b>和操作面板联动</b>：在「操作」面板切到「鼠标指针」或打开「游戏模式」开关，即进入这个布局；关闭「启用虚拟按键」则不显示这三块键盘。</span></div>
+    </div>
+  </section>
+
+  <!-- ================= 确认清单 ================= -->
+  <section class="checklist" id="check">
+    <h2>请确认（回复编号即可，例如「可以，5 不要 / 7 加个 X」）</h2>
+    <p>这版核心是把控制页改成 <b>UU远程 的右侧边栏</b>：最右竖排图标栏 + 点击滑出右侧面板。仍是预览稿，确认后我再改 App 并打 APK。</p>
+
+    <div class="ck"><span class="box"></span><div class="ct">1. 首页：石墨深灰双栏 + 扁平角色卡片 + 服务器地址输入 + 蓝色滑动开关<small>沿用上一版 V3 的石墨 + 亮蓝风格</small></div></div>
+    <div class="ck"><span class="box"></span><div class="ct">2. 连接页：居中深灰卡片 + 分组设备列表 + 6 格配对码（当前格蓝框）+ 连接/取消</div></div>
+    <div class="ck"><span class="box"></span><div class="ct">3. 控制页（侧栏收起）：全屏画面 + <b>最右侧竖排图标栏</b>（操作 / 键盘 / 快捷 / 显示 / 断开）<small>去掉原来的右下悬浮球和底部工具栏</small></div></div>
+    <div class="ck"><span class="box"></span><div class="ct">4. 操作侧边栏（核心，参考截图 1:1）：顶部大瓦片行（退出远程 / 键盘输入 / 快捷指令 / 游戏模式 / 更多，可横滑）+「操作」分组卡片（启用虚拟按键开关、屏幕触控/鼠标指针分段、游戏模式开关+说明、鼠标灵敏度滑块）+ 显示/安全/外设/更多 列表行 + 系统快捷操作<small>最右图标栏「操作」选中带蓝线</small></div></div>
+    <div class="ck"><span class="box"></span><div class="ct">5. 键盘侧边栏：右侧滑出键盘面板（输入框 + 发送/清空/收起 + 8 个快捷按键瓦片）</div></div>
+    <div class="ck"><span class="box"></span><div class="ct">6. 快捷指令侧边栏：右侧滑出 2 列 × 6 行卡片（12 个预制组合键）</div></div>
+    <div class="ck"><span class="box"></span><div class="ct">7. 显示 / 外设侧边栏：清晰度蓝色分段条 + 帧率滑块 + 码率 2×2 卡片 + 鼠标灵敏度滑块</div></div>
+    <div class="ck"><span class="box"></span><div class="ct">8. 游戏模式：保留右侧图标栏 + 三区块深灰虚拟键盘；「启用虚拟按键」开关控制是否显示</div></div>
+    <div class="ck"><span class="box"></span><div class="ct">9. 配色：石墨深灰 #18181B / 卡片 #2A2A2F + 主色亮蓝 #3B7DFF，琥珀色安全提示行<small>和截图一致；面板和图标栏用半透明深灰</small></div></div>
+    <div class="ck"><span class="box"></span><div class="ct">10. 需要你确认的两处小改动：① 侧边栏新增「启用虚拟按键」开关（默认开，游戏模式显示底部虚拟键盘）；② 「屏幕触控 / 鼠标指针」分段与现有「游戏模式」开关联动（选鼠标指针 = 开游戏模式）。<small>不同意可以去掉或换成其他功能</small></div></div>
+  </section>
+
+  <div class="footer-note">这是 UI 美改预览稿 V3 · 侧边栏版（ui-mockup/v3.html）· 参考 UU远程 截图 · 还没有修改任何 App 代码</div>
+</div>
+</body>
+</html>

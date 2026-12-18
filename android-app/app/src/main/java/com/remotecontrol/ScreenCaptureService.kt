@@ -123,8 +123,9 @@ class ScreenCaptureService : Service() {
         mediaProjection?.registerCallback(object : MediaProjection.Callback() {
             override fun onStop() {
                 Log.i(TAG, "MediaProjection stopped")
-                cleanupExceptWebSocket()
-                ServiceManager.updateStatus("已连接服务器，等待控制端...")
+                // Android 14+ 的授权不能复用；保留服务只会显示“等待控制”却永远没有画面
+                ServiceManager.updateStatus("屏幕共享已停止，请重新开始")
+                stopSelf()
             }
         }, handler)
 
@@ -323,7 +324,7 @@ class ScreenCaptureService : Service() {
         cleanupExceptWebSocket()
         WebSocketManager.disconnect()
         ServiceManager.isRunning = false
-        ServiceManager.accessibilityService?.let { }
+        ServiceManager.isPaired = false
     }
 
     override fun onDestroy() {

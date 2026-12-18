@@ -9,7 +9,8 @@
 param(
     [int]$MaxWidth = 1600,
     [int]$Quality = 55,
-    [int]$Fps = 15
+    [int]$Fps = 15,
+    [switch]$NoCapture
 )
 
 $ErrorActionPreference = 'Stop'
@@ -51,6 +52,7 @@ public class RemoteInput {
     [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int dx, int dy, int data, IntPtr extra);
     [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, IntPtr extra);
     [DllImport("user32.dll")] public static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
+    [DllImport("user32.dll")] public static extern uint MapVirtualKey(uint uCode, uint uMapType);
 
     // GDI screen capture: one StretchBlt does copy + downscale in a single pass,
     // which is ~1.5x faster than CopyFromScreen + DrawImage on 4K displays.
@@ -69,6 +71,41 @@ public class RemoteInput {
     public const uint WHEEL = 0x0800;
     public const uint KEYUP = 0x0002;
     public const uint UNICODE = 0x0004;
+    public const uint EXTENDEDKEY = 0x0001;
+    public const uint SCANCODE = 0x0008;
+
+    // Relative mouse movement for games/camera control (absolute SetCursorPos is
+    // ignored by games that use raw input or pointer lock).
+    public static void MoveRelative(int dx, int dy) {
+        if (dx == 0 && dy == 0) return;
+        mouse_event(MOVE, dx, dy, 0, IntPtr.Zero);
+    }
+
+    public static bool IsExtendedKey(ushort vk) {
+        if (vk >= 0x21 && vk <= 0x28) return true; // PgUp/PgDn/End/Home/Arrows
+        if (vk == 0x2D || vk == 0x2E || vk == 0x2C || vk == 0x2F || vk == 0x90) return true;
+        if (vk == 0xA3 || vk == 0xA5 || vk == 0x5B || vk == 0x5C || vk == 0x6F) return true;
+        return false;
+    }
+
+    // Send a key with its real scan code so games reading raw input/DirectInput
+    // receive it (KEYEVENTF_UNICODE text injection is ignored by games).
+    public static void SendKeyScan(ushort vk, bool down) {
+        uint scan = MapVirtualKey(vk, 0);
+        if (scan == 0) {
+            keybd_event((byte)vk, 0, down ? 0u : KEYUP, IntPtr.Zero);
+            return;
+        }
+        INPUT[] inp = new INPUT[1];
+        inp[0].type = 1;
+        inp[0].ki.wVk = 0;
+        inp[0].ki.wScan = (ushort)scan;
+        uint flags = SCANCODE;
+        if (IsExtendedKey(vk)) flags |= EXTENDEDKEY;
+        if (!down) flags |= KEYUP;
+        inp[0].ki.dwFlags = flags;
+        SendInput(1, inp, Marshal.SizeOf(typeof(INPUT)));
+    }
 
     // Inject a whole string as unicode key events (works for Chinese too).
     public static void TypeText(string text) {
@@ -145,6 +182,11 @@ function Invoke-Command([string]$line) {
         'mv' {
             Set-Pointer $o.x $o.y
         }
+        'rmv' {
+            $dx = [int]$o.dx
+            $dy = [int]$o.dy
+            [RemoteInput]::MoveRelative($dx, $dy)
+        }
         'click' {
             if ($null -ne $o.x) { Set-Pointer $o.x $o.y }
             $b = 'l'
@@ -173,11 +215,9 @@ function Invoke-Command([string]$line) {
             [RemoteInput]::mouse_event([RemoteInput]::WHEEL, 0, 0, $d, [IntPtr]::Zero)
         }
         'key' {
-            $vk = [byte]$o.vk
-            if ($o.a -eq 'down') {
-                [RemoteInput]::keybd_event($vk, 0, 0, [IntPtr]::Zero)
-            } else {
-                [RemoteInput]::keybd_event($vk, 0, [RemoteInput]::KEYUP, [IntPtr]::Zero)
+            $vk = [int]$o.vk
+            if ($vk -gt 0 -and $vk -le 254) {
+                [RemoteInput]::SendKeyScan([uint16]$vk, ($o.a -ne 'up'))
             }
         }
         'text' {
@@ -195,16 +235,20 @@ function Invoke-Command([string]$line) {
             }
         }
         'cfg' {
-            # 运行时调整画质：分辨率变了就重建位图，质量/帧率直接生效
+            # Runtime quality update: only the JPEG capture mode rebuilds the bitmap.
+            # In NoCapture (ffmpeg H.264) mode dstW/dstH are still updated so that
+            # input coordinates keep mapping correctly.
             if ($null -ne $o.maxWidth) {
                 $newW = [int]$o.maxWidth
                 if ($newW -gt 0 -and $newW -ne $script:dstW) {
                     $script:dstW = [Math]::Min($newW, $screenW)
                     $script:dstH = [int][Math]::Round($screenH * $script:dstW / $screenW)
-                    $script:dstG.Dispose()
-                    $script:dstBmp.Dispose()
-                    $script:dstBmp = New-Object System.Drawing.Bitmap $script:dstW, $script:dstH
-                    $script:dstG = [System.Drawing.Graphics]::FromImage($script:dstBmp)
+                    if (-not $NoCapture -and $null -ne $script:dstBmp) {
+                        $script:dstG.Dispose()
+                        $script:dstBmp.Dispose()
+                        $script:dstBmp = New-Object System.Drawing.Bitmap $script:dstW, $script:dstH
+                        $script:dstG = [System.Drawing.Graphics]::FromImage($script:dstBmp)
+                    }
                     $script:lastFrameHash = ''
                 }
             }
@@ -239,6 +283,24 @@ $lastSendTicks = 0
 # 画面没变化时不再重复发送，省下带宽给真正变化的帧（至少每 1 秒补一帧保底）
 $KEEPALIVE_SEC = 1.0
 $md5 = [System.Security.Cryptography.MD5]::Create()
+
+# Input-only mode (used when agent.js lets ffmpeg do the H.264 capture):
+# skip the capture loop and only serve stdin input commands.
+if ($NoCapture) {
+    while ($true) {
+        $line = $null
+        try { $line = $stdin.ReadLine() } catch { $line = $null }
+        if ($null -eq $line) {
+            [RemoteInput]::ReleaseDC([IntPtr]::Zero, $screenDc) | Out-Null
+            Write-Log "stdin closed, exit"
+            exit 0
+        }
+        if ($line.Trim().Length -gt 0) {
+            try { Invoke-Command $line.Trim() } catch { Write-Log "command failed: $($_.Exception.Message)" }
+        }
+    }
+}
+
 $pending = $stdin.ReadLineAsync()
 
 while ($true) {

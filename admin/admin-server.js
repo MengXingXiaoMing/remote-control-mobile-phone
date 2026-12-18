@@ -194,35 +194,40 @@ function agentStatus() {
 }
 
 function startAgent() {
-    if (agentProc && !agentProc.killed) return agentStatus();
+    if (agentProc && !agentProc.killed && agentProc.exitCode === null) return agentStatus();
 
     agentCode = '';
     agentLogs = [];
     agentLastBeat = Date.now();
 
-    agentProc = spawn(process.execPath, [path.join(AGENT_DIR, 'agent.js')], {
+    const proc = spawn(process.execPath, [path.join(AGENT_DIR, 'agent.js')], {
         cwd: AGENT_DIR,
         windowsHide: true,
         env: process.env
     });
+    agentProc = proc;
 
-    agentProc.stdout.on('data', (chunk) => {
+    proc.stdout.on('data', (chunk) => {
         const text = chunk.toString();
         pushAgentLog(text);
         const m = text.match(/配对码:\s*(\d{6})/);
         if (m) agentCode = m[1];
     });
 
-    agentProc.stderr.on('data', (chunk) => pushAgentLog(chunk.toString()));
+    proc.stderr.on('data', (chunk) => pushAgentLog(chunk.toString()));
 
-    agentProc.on('exit', () => {
+    // 旧进程的 exit 事件可能晚于新进程的 spawn 到达，必须确认是当前进程再清状态，
+    // 否则会把刚启动的新进程引用清掉，再点一次启动就会重复拉起第二个被控端
+    proc.on('exit', () => {
+        if (agentProc !== proc) return;
         pushAgentLog('[被控端已停止]');
         agentProc = null;
         agentCode = '';
         agentLastBeat = 0;
     });
 
-    agentProc.on('error', (e) => {
+    proc.on('error', (e) => {
+        if (agentProc !== proc) return;
         pushAgentLog('启动失败: ' + e.message);
         agentProc = null;
         agentCode = '';

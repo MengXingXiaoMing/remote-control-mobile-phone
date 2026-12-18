@@ -2,16 +2,28 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#000000">
+    android:background="@drawable/bg_screen_gradient">
 
-    <!-- 远程画面 -->
-    <ImageView
-        android:id="@+id/iv_screen"
+    <!-- 远程画面：JPEG 帧用 ImageView 显示，H.264 解码用 TextureView 直接走 GPU 显示 -->
+    <FrameLayout
+        android:id="@+id/screen_container"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:contentDescription="远程画面"
-        android:scaleType="fitCenter"
-        android:visibility="gone" />
+        android:layout_height="match_parent">
+
+        <ImageView
+            android:id="@+id/iv_screen"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="远程画面"
+            android:scaleType="fitCenter"
+            android:visibility="gone" />
+
+        <TextureView
+            android:id="@+id/tv_screen"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+    </FrameLayout>
 
     <!-- 虚拟鼠标指针：截屏抓不到系统光标，这里自己画一个 -->
     <ImageView
@@ -23,19 +35,134 @@
         android:src="@drawable/ic_cursor"
         android:visibility="gone" />
 
+    <!-- 顶部状态条：设备名 · 分辨率 · 实时 FPS · 码率（点一下收起/展开） -->
+    <LinearLayout
+        android:id="@+id/status_pill"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginTop="14dp"
+        android:background="@drawable/bg_pill"
+        android:clickable="true"
+        android:elevation="9dp"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingTop="7dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="7dp"
+        android:visibility="gone">
+
+        <View
+            android:layout_width="7dp"
+            android:layout_height="7dp"
+            android:background="@drawable/bg_dot_green" />
+
+        <TextView
+            android:id="@+id/tv_pill_device"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:ellipsize="end"
+            android:maxWidth="180dp"
+            android:singleLine="true"
+            android:text=""
+            android:textColor="#F3F4F6"
+            android:textSize="11.5sp"
+            android:textStyle="bold" />
+
+        <View
+            android:id="@+id/pill_sep1"
+            android:layout_width="1dp"
+            android:layout_height="11dp"
+            android:layout_marginStart="9dp"
+            android:layout_marginEnd="9dp"
+            android:background="#24FFFFFF" />
+
+        <TextView
+            android:id="@+id/tv_pill_res"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:text="--"
+            android:textColor="#A0A1AA"
+            android:textSize="11sp" />
+
+        <View
+            android:id="@+id/pill_sep2"
+            android:layout_width="1dp"
+            android:layout_height="11dp"
+            android:layout_marginStart="9dp"
+            android:layout_marginEnd="9dp"
+            android:background="#24FFFFFF" />
+
+        <TextView
+            android:id="@+id/tv_pill_fps"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:text="-- FPS"
+            android:textColor="#3DD68C"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tv_pill_rate"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="7dp"
+            android:fontFamily="monospace"
+            android:text=""
+            android:textColor="#A0A1AA"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+    <!-- 外接鼠标已捕获提示（游戏模式） -->
+    <LinearLayout
+        android:id="@+id/cap_badge"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="14dp"
+        android:layout_marginEnd="16dp"
+        android:background="@drawable/bg_cap_badge"
+        android:elevation="9dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="11dp"
+        android:paddingTop="7dp"
+        android:paddingEnd="11dp"
+        android:paddingBottom="7dp"
+        android:visibility="gone">
+
+        <View
+            android:layout_width="7dp"
+            android:layout_height="7dp"
+            android:background="@drawable/bg_dot_purple" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="7dp"
+            android:text="鼠标已捕获 · 按 Esc 或打开面板释放"
+            android:textColor="#A0A1AA"
+            android:textSize="11sp" />
+    </LinearLayout>
+
     <!-- 网络抖动提示条：断开后自动重连，不打断使用 -->
     <TextView
         android:id="@+id/tv_reconnect"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="top|center_horizontal"
-        android:layout_marginTop="18dp"
+        android:layout_marginTop="16dp"
         android:background="@drawable/bg_settings_panel"
         android:elevation="13dp"
         android:paddingHorizontal="16dp"
         android:paddingVertical="8dp"
         android:text="网络中断，正在重连…"
-        android:textColor="#F0B429"
+        android:textColor="#E8A23D"
         android:textSize="12sp"
         android:visibility="gone" />
 
@@ -55,7 +182,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="电脑已锁屏"
-            android:textColor="#F0F6FC"
+            android:textColor="#F3F4F6"
             android:textSize="17sp"
             android:textStyle="bold" />
 
@@ -64,115 +191,2103 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:text="锁屏界面无法远程操作，请到电脑上解锁"
-            android:textColor="#8B949E"
+            android:textColor="#A0A1AA"
             android:textSize="13sp" />
-
     </LinearLayout>
 
-    <!-- 连接面板 -->
+    <!-- 手势提示条（普通模式，可关闭） -->
+    <LinearLayout
+        android:id="@+id/gesture_tip"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|start"
+        android:layout_marginStart="16dp"
+        android:layout_marginBottom="16dp"
+        android:background="@drawable/bg_game_tip"
+        android:elevation="9dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="4dp"
+        android:paddingBottom="4dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/tv_gesture_tip"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="轻点 左键 · 长按 右键 · 拖动 移动 · 双指 滚轮"
+            android:textColor="#A0A1AA"
+            android:textSize="11sp" />
+
+        <ImageView
+            android:id="@+id/btn_tip_close"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:layout_marginStart="4dp"
+            android:clickable="true"
+            android:contentDescription="关闭提示"
+            android:focusable="true"
+            android:padding="7dp"
+            android:src="@drawable/ic_x"
+            android:tint="#7F8089" />
+    </LinearLayout>
+
+    <!-- 游戏模式虚拟按键：三区块深灰键盘底板（按下变蓝），按住生效、松开释放 -->
+    <HorizontalScrollView
+        android:id="@+id/game_controls_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:layout_marginEnd="60dp"
+        android:layout_marginBottom="10dp"
+        android:scrollbars="none"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/game_controls"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="bottom"
+            android:orientation="horizontal"
+            android:paddingStart="14dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="2dp">
+
+            <!-- 左：WASD -->
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_pad_block_blue"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:padding="6dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingStart="4dp"
+                    android:paddingBottom="3dp"
+                    android:text="移动"
+                    android:textColor="#6E6F78"
+                    android:textSize="9.5sp" />
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/btn_game_w"
+                        style="@style/GameKeyBlue"
+                        android:text="W" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/btn_game_a"
+                        style="@style/GameKeyBlue"
+                        android:text="A" />
+
+                    <TextView
+                        android:id="@+id/btn_game_s"
+                        style="@style/GameKeyBlue"
+                        android:text="S" />
+
+                    <TextView
+                        android:id="@+id/btn_game_d"
+                        style="@style/GameKeyBlue"
+                        android:text="D" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- 中：动作键 -->
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:background="@drawable/bg_pad_block_purple"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:padding="6dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingStart="4dp"
+                    android:paddingBottom="3dp"
+                    android:text="动作"
+                    android:textColor="#6E6F78"
+                    android:textSize="9.5sp" />
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/btn_game_shift"
+                        style="@style/GameKeyPurple"
+                        android:text="Shift" />
+
+                    <TextView
+                        android:id="@+id/btn_game_space"
+                        style="@style/GameKeyPurple"
+                        android:layout_width="96dp"
+                        android:text="空格" />
+
+                    <TextView
+                        android:id="@+id/btn_game_ctrl"
+                        style="@style/GameKeyPurple"
+                        android:text="Ctrl" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/btn_game_q"
+                        style="@style/GameKeyPurple"
+                        android:text="Q" />
+
+                    <TextView
+                        android:id="@+id/btn_game_e"
+                        style="@style/GameKeyPurple"
+                        android:text="E" />
+
+                    <TextView
+                        android:id="@+id/btn_game_r"
+                        style="@style/GameKeyPurple"
+                        android:text="R" />
+
+                    <TextView
+                        android:id="@+id/btn_game_f"
+                        style="@style/GameKeyPurple"
+                        android:text="F" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- 右：鼠标左右键 + 数字/功能键 -->
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:background="@drawable/bg_pad_block_cyan"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:padding="6dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingStart="4dp"
+                    android:paddingBottom="3dp"
+                    android:text="鼠标 / 数字键"
+                    android:textColor="#6E6F78"
+                    android:textSize="9.5sp" />
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/btn_game_lmb"
+                        style="@style/GameKeyCyan"
+                        android:layout_width="66dp"
+                        android:text="左键" />
+
+                    <TextView
+                        android:id="@+id/btn_game_rmb"
+                        style="@style/GameKeyCyan"
+                        android:layout_width="66dp"
+                        android:text="右键" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/btn_game_1"
+                        style="@style/GameKeyCyan"
+                        android:layout_width="41dp"
+                        android:text="1" />
+
+                    <TextView
+                        android:id="@+id/btn_game_2"
+                        style="@style/GameKeyCyan"
+                        android:layout_width="41dp"
+                        android:text="2" />
+
+                    <TextView
+                        android:id="@+id/btn_game_3"
+                        style="@style/GameKeyCyan"
+                        android:layout_width="41dp"
+                        android:text="3" />
+
+                    <TextView
+                        android:id="@+id/btn_game_4"
+                        style="@style/GameKeyCyan"
+                        android:layout_width="41dp"
+                        android:text="4" />
+
+                    <TextView
+                        android:id="@+id/btn_game_esc"
+                        style="@style/GameKeyCyan"
+                        android:layout_width="41dp"
+                        android:text="Esc" />
+
+                    <TextView
+                        android:id="@+id/btn_game_tab"
+                        style="@style/GameKeyCyan"
+                        android:layout_width="41dp"
+                        android:text="Tab" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </HorizontalScrollView>
+
+    <!-- 游戏模式手势提示（可关闭） -->
+    <LinearLayout
+        android:id="@+id/game_gesture_tip"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|start"
+        android:layout_marginStart="16dp"
+        android:layout_marginBottom="132dp"
+        android:background="@drawable/bg_game_tip"
+        android:elevation="9dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="11dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="4dp"
+        android:paddingBottom="4dp"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="按下 = 左键 · 拖动 = 视角 · 双指 = 滚轮"
+            android:textColor="#A0A1AA"
+            android:textSize="11sp" />
+
+        <ImageView
+            android:id="@+id/btn_game_tip_close"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:layout_marginStart="4dp"
+            android:clickable="true"
+            android:contentDescription="关闭提示"
+            android:focusable="true"
+            android:padding="7dp"
+            android:src="@drawable/ic_x"
+            android:tint="#7F8089" />
+    </LinearLayout>
+
+    <!-- ==================== 连接页（居中深灰卡片 + OTP 配对码） ==================== -->
     <LinearLayout
         android:id="@+id/connect_panel"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#0F1419"
+        android:background="@drawable/bg_screen_gradient"
         android:gravity="center"
         android:orientation="vertical"
-        android:padding="32dp">
+        android:padding="24dp">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="控制远程设备"
-            android:textColor="#E6EDF3"
-            android:textSize="24sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/tv_server_hint"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:textColor="#484F58"
-            android:textSize="12sp" />
-
-        <!-- 我的设备：永久链接过的设备，点一下直接连，不用再输配对码 -->
-        <TextView
-            android:id="@+id/tv_my_devices"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:gravity="center"
-            android:text="我的设备"
-            android:textColor="#8B949E"
-            android:textSize="13sp"
-            android:visibility="gone" />
+            android:layout_marginStart="230dp"
+            android:layout_marginEnd="230dp"
+            android:background="@drawable/bg_hcard"
+            android:orientation="vertical"
+            android:paddingStart="20dp"
+            android:paddingTop="18dp"
+            android:paddingEnd="20dp"
+            android:paddingBottom="18dp">
 
-        <HorizontalScrollView
-            android:id="@+id/my_devices_scroll"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:scrollbars="none"
-            android:visibility="gone">
+            <!-- 顶部 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <FrameLayout
+                    android:layout_width="42dp"
+                    android:layout_height="42dp"
+                    android:background="@drawable/bg_brand_mark">
+
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_gravity="center"
+                        android:contentDescription="远程"
+                        android:src="@drawable/ic_remote"
+                        android:tint="#FFFFFF" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="控制远程设备"
+                        android:textColor="#F3F4F6"
+                        android:textSize="18sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tv_server_hint"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:fontFamily="monospace"
+                        android:textColor="#6E6F78"
+                        android:textSize="11sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tv_my_devices"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="2dp"
+                android:layout_marginTop="14dp"
+                android:text="我的设备"
+                android:textColor="#A0A1AA"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
 
             <LinearLayout
                 android:id="@+id/my_devices"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal" />
-        </HorizontalScrollView>
+                android:layout_marginTop="4dp"
+                android:orientation="vertical"
+                android:visibility="gone" />
 
-        <EditText
-            android:id="@+id/et_code"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="28dp"
-            android:background="@drawable/edit_text_bg"
-            android:gravity="center"
-            android:hint="输入 6 位配对码"
-            android:inputType="number"
-            android:letterSpacing="0.2"
-            android:maxLength="6"
-            android:padding="18dp"
-            android:textColor="#E6EDF3"
-            android:textColorHint="#484F58"
-            android:textSize="28sp" />
+            <TextView
+                android:id="@+id/tv_or_code"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center"
+                android:text="或输入 6 位配对码"
+                android:textColor="#6E6F78"
+                android:textSize="11.5sp" />
 
-        <Button
-            android:id="@+id/btn_connect"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:layout_marginTop="20dp"
-            android:background="@drawable/btn_primary_bg"
-            android:text="连接"
-            android:textColor="#FFFFFF"
-            android:textSize="16sp"
-            android:textStyle="bold" />
+            <!-- OTP 6 格 + 透明输入层 -->
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp">
 
-        <TextView
-            android:id="@+id/tv_connect_status"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
-            android:gravity="center"
-            android:textColor="#8B949E"
-            android:textSize="13sp" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_otp_box"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="2dp">
 
-        <Button
-            android:id="@+id/btn_cancel"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:background="@drawable/btn_secondary_bg"
-            android:paddingHorizontal="28dp"
-            android:paddingVertical="10dp"
-            android:text="返回"
-            android:textColor="#58A6FF"
-            android:textSize="14sp" />
+                    <TextView
+                        android:id="@+id/otp_1"
+                        style="@style/OtpCell" />
 
+                    <TextView
+                        android:id="@+id/otp_2"
+                        style="@style/OtpCell" />
+
+                    <TextView
+                        android:id="@+id/otp_3"
+                        style="@style/OtpCell" />
+
+                    <TextView
+                        android:id="@+id/otp_4"
+                        style="@style/OtpCell" />
+
+                    <TextView
+                        android:id="@+id/otp_5"
+                        style="@style/OtpCell" />
+
+                    <TextView
+                        android:id="@+id/otp_6"
+                        style="@style/OtpCell" />
+                </LinearLayout>
+
+                <EditText
+                    android:id="@+id/et_code"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@null"
+                    android:cursorVisible="false"
+                    android:gravity="center"
+                    android:inputType="number"
+                    android:letterSpacing="0.5"
+                    android:maxLength="6"
+                    android:textColor="@android:color/transparent"
+                    android:textCursorDrawable="@null"
+                    android:textSize="22sp" />
+            </FrameLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/btn_connect"
+                    style="@style/MainPrimaryButton"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:drawableStart="@drawable/ic_link"
+                    android:drawableTint="#FFFFFF"
+                    android:text="连接" />
+
+                <TextView
+                    android:id="@+id/btn_cancel"
+                    android:layout_width="88dp"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="10dp"
+                    android:background="@drawable/btn_secondary_bg"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:text="取消"
+                    android:textColor="#DDDEE4"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tv_connect_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center"
+                android:textColor="#A0A1AA"
+                android:textSize="12sp" />
+        </LinearLayout>
     </LinearLayout>
 
-    <!-- 永久链接申请等待层：申请期间双方暂停操作，画面压暗 -->
+    <!-- ==================== 操作侧边栏（右侧滑出，核心面板） ==================== -->
+    <ScrollView
+        android:id="@+id/operation_panel"
+        android:layout_width="300dp"
+        android:layout_height="match_parent"
+        android:layout_gravity="end"
+        android:layout_marginEnd="54dp"
+        android:background="@drawable/bg_side_panel"
+        android:clickable="true"
+        android:elevation="10dp"
+        android:fillViewport="true"
+        android:focusable="true"
+        android:padding="10dp"
+        android:scrollbars="none"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="2dp"
+                android:paddingTop="1dp"
+                android:paddingBottom="6dp">
+
+                <ImageView
+                    android:layout_width="13dp"
+                    android:layout_height="13dp"
+                    android:contentDescription="安全"
+                    android:src="@drawable/ic_shield"
+                    android:tint="#E8A23D" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:text="连接安全 · 自动码率保护已开启"
+                    android:textColor="#E8A23D"
+                    android:textSize="10.5sp" />
+            </LinearLayout>
+
+            <!-- 大瓦片横排行（第 5 个在右缘露出，可横滑） -->
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:id="@+id/btn_tile_exit"
+                        style="@style/SideTile">
+
+                        <ImageView
+                            style="@style/SideTileIcon"
+                            android:contentDescription="退出远端"
+                            android:src="@drawable/ic_logout" />
+
+                        <TextView
+                            style="@style/SideTileLabel"
+                            android:text="退出远程" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/btn_tile_keyboard"
+                        style="@style/SideTile">
+
+                        <ImageView
+                            style="@style/SideTileIcon"
+                            android:contentDescription="键盘"
+                            android:src="@drawable/ic_keyboard" />
+
+                        <TextView
+                            style="@style/SideTileLabel"
+                            android:text="键盘输入" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/btn_tile_shortcuts"
+                        style="@style/SideTile">
+
+                        <ImageView
+                            style="@style/SideTileIcon"
+                            android:contentDescription="快捷"
+                            android:src="@drawable/ic_zap" />
+
+                        <TextView
+                            style="@style/SideTileLabel"
+                            android:text="快捷指令" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/btn_tile_game"
+                        style="@style/SideTile">
+
+                        <ImageView
+                            style="@style/SideTileIcon"
+                            android:contentDescription="游戏模式"
+                            android:src="@drawable/ic_game" />
+
+                        <TextView
+                            style="@style/SideTileLabel"
+                            android:text="游戏模式" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/btn_tile_display"
+                        style="@style/SideTile">
+
+                        <ImageView
+                            style="@style/SideTileIcon"
+                            android:contentDescription="显示"
+                            android:src="@drawable/ic_monitor" />
+
+                        <TextView
+                            style="@style/SideTileLabel"
+                            android:text="显示设置" />
+                    </LinearLayout>
+                </LinearLayout>
+            </HorizontalScrollView>
+
+            <TextView
+                style="@style/SideLabel"
+                android:text="操作" />
+
+            <!-- 启用虚拟按键 -->
+            <LinearLayout
+                style="@style/SideCard">
+
+                <LinearLayout style="@style/SideRow">
+
+                    <FrameLayout style="@style/SideIconBox">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="A"
+                            android:textColor="#F2F3F5"
+                            android:textSize="12.5sp"
+                            android:textStyle="bold" />
+                    </FrameLayout>
+
+                    <TextView
+                        style="@style/SideTitle"
+                        android:layout_width="0dp"
+                        android:layout_marginStart="9dp"
+                        android:layout_weight="1"
+                        android:text="启用虚拟按键" />
+
+                    <Switch
+                        android:id="@+id/switch_virtual_keys"
+                        style="@style/SideSwitch"
+                        android:checked="true" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- 屏幕触控 / 鼠标指针 分段 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="7dp"
+                android:background="@drawable/bg_side_seg"
+                android:orientation="horizontal"
+                android:padding="3dp">
+
+                <TextView
+                    android:id="@+id/seg_touch"
+                    style="@style/SideSegItem"
+                    android:text="屏幕触控" />
+
+                <TextView
+                    android:id="@+id/seg_pointer"
+                    style="@style/SideSegItem"
+                    android:text="鼠标指针" />
+            </LinearLayout>
+
+            <!-- 游戏模式 + 鼠标灵敏度 -->
+            <LinearLayout style="@style/SideCard">
+
+                <LinearLayout style="@style/SideRow">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/SideTitle"
+                            android:text="游戏模式" />
+
+                        <TextView
+                            style="@style/SideDesc"
+                            android:layout_marginTop="2dp"
+                            android:text="相对鼠标，按下即左键；外接鼠标自动捕获，适合 FPS、动作游戏时开启。" />
+                    </LinearLayout>
+
+                    <Switch
+                        android:id="@+id/opt_game"
+                        style="@style/SideSwitch"
+                        android:layout_marginStart="8dp" />
+                </LinearLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginStart="10dp"
+                    android:layout_marginEnd="10dp"
+                    android:background="#12FFFFFF" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingStart="10dp"
+                    android:paddingTop="8dp"
+                    android:paddingEnd="10dp"
+                    android:paddingBottom="8dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            style="@style/SideTitle"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="鼠标灵敏度" />
+
+                        <TextView
+                            android:id="@+id/tv_sens_value"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="1.5x"
+                            android:textColor="#9CC0FF"
+                            android:textSize="10.5sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <SeekBar
+                        android:id="@+id/seek_sens"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:max="25"
+                        android:progress="10"
+                        android:progressBackgroundTint="#1B1B1F"
+                        android:progressTint="#3B7DFF"
+                        android:splitTrack="false"
+                        android:thumbTint="#FFFFFF" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:fontFamily="monospace"
+                            android:text="0.5x"
+                            android:textColor="#6E6F78"
+                            android:textSize="9.5sp" />
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:gravity="center"
+                            android:text="1.5x"
+                            android:textColor="#6E6F78"
+                            android:textSize="9.5sp" />
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:gravity="end"
+                            android:text="3.0x"
+                            android:textColor="#6E6F78"
+                            android:textSize="9.5sp" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- 显示 / 安全 / 外设 / 更多 -->
+            <LinearLayout style="@style/SideCard">
+
+                <LinearLayout
+                    android:id="@+id/row_display"
+                    style="@style/SideRow">
+
+                    <FrameLayout style="@style/SideIconBox">
+
+                        <ImageView
+                            android:layout_width="15dp"
+                            android:layout_height="15dp"
+                            android:contentDescription="显示"
+                            android:src="@drawable/ic_monitor"
+                            android:tint="#F2F3F5" />
+                    </FrameLayout>
+
+                    <TextView
+                        style="@style/SideTitle"
+                        android:layout_width="0dp"
+                        android:layout_marginStart="9dp"
+                        android:layout_weight="1"
+                        android:text="显示" />
+
+                    <ImageView
+                        android:layout_width="15dp"
+                        android:layout_height="15dp"
+                        android:contentDescription="进入"
+                        android:src="@drawable/ic_chev"
+                        android:tint="#9A9BA3" />
+                </LinearLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginStart="10dp"
+                    android:layout_marginEnd="10dp"
+                    android:background="#12FFFFFF" />
+
+                <LinearLayout
+                    android:id="@+id/row_security"
+                    style="@style/SideRow">
+
+                    <FrameLayout style="@style/SideIconBox">
+
+                        <ImageView
+                            android:layout_width="15dp"
+                            android:layout_height="15dp"
+                            android:contentDescription="安全"
+                            android:src="@drawable/ic_shield"
+                            android:tint="#F2F3F5" />
+                    </FrameLayout>
+
+                    <TextView
+                        style="@style/SideTitle"
+                        android:layout_width="0dp"
+                        android:layout_marginStart="9dp"
+                        android:layout_weight="1"
+                        android:text="安全" />
+
+                    <ImageView
+                        android:layout_width="15dp"
+                        android:layout_height="15dp"
+                        android:contentDescription="进入"
+                        android:src="@drawable/ic_chev"
+                        android:tint="#9A9BA3" />
+                </LinearLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginStart="10dp"
+                    android:layout_marginEnd="10dp"
+                    android:background="#12FFFFFF" />
+
+                <LinearLayout
+                    android:id="@+id/row_device"
+                    style="@style/SideRow">
+
+                    <FrameLayout style="@style/SideIconBox">
+
+                        <ImageView
+                            android:layout_width="15dp"
+                            android:layout_height="15dp"
+                            android:contentDescription="外设"
+                            android:src="@drawable/ic_usb"
+                            android:tint="#F2F3F5" />
+                    </FrameLayout>
+
+                    <TextView
+                        style="@style/SideTitle"
+                        android:layout_width="0dp"
+                        android:layout_marginStart="9dp"
+                        android:layout_weight="1"
+                        android:text="外设" />
+
+                    <ImageView
+                        android:layout_width="15dp"
+                        android:layout_height="15dp"
+                        android:contentDescription="进入"
+                        android:src="@drawable/ic_chev"
+                        android:tint="#9A9BA3" />
+                </LinearLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginStart="10dp"
+                    android:layout_marginEnd="10dp"
+                    android:background="#12FFFFFF" />
+
+                <LinearLayout
+                    android:id="@+id/row_more"
+                    style="@style/SideRow">
+
+                    <FrameLayout style="@style/SideIconBox">
+
+                        <ImageView
+                            android:layout_width="15dp"
+                            android:layout_height="15dp"
+                            android:contentDescription="更多"
+                            android:src="@drawable/ic_grid"
+                            android:tint="#F2F3F5" />
+                    </FrameLayout>
+
+                    <TextView
+                        style="@style/SideTitle"
+                        android:layout_width="0dp"
+                        android:layout_marginStart="9dp"
+                        android:layout_weight="1"
+                        android:text="更多" />
+
+                    <ImageView
+                        android:layout_width="15dp"
+                        android:layout_height="15dp"
+                        android:contentDescription="进入"
+                        android:src="@drawable/ic_chev"
+                        android:tint="#9A9BA3" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- 系统快捷操作 -->
+            <LinearLayout style="@style/SideCard">
+
+                <LinearLayout
+                    android:id="@+id/row_shortcuts"
+                    style="@style/SideRow">
+
+                    <FrameLayout style="@style/SideIconBox">
+
+                        <ImageView
+                            android:layout_width="15dp"
+                            android:layout_height="15dp"
+                            android:contentDescription="快捷指令"
+                            android:src="@drawable/ic_grid"
+                            android:tint="#F2F3F5" />
+                    </FrameLayout>
+
+                    <TextView
+                        style="@style/SideTitle"
+                        android:layout_width="0dp"
+                        android:layout_marginStart="9dp"
+                        android:layout_weight="1"
+                        android:text="系统快捷操作" />
+
+                    <ImageView
+                        android:layout_width="15dp"
+                        android:layout_height="15dp"
+                        android:contentDescription="进入"
+                        android:src="@drawable/ic_chev"
+                        android:tint="#9A9BA3" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- ==================== 显示 / 外设侧边栏 ==================== -->
+    <ScrollView
+        android:id="@+id/display_panel"
+        android:layout_width="300dp"
+        android:layout_height="match_parent"
+        android:layout_gravity="end"
+        android:layout_marginEnd="54dp"
+        android:background="@drawable/bg_side_panel"
+        android:clickable="true"
+        android:elevation="10dp"
+        android:fillViewport="true"
+        android:focusable="true"
+        android:padding="10dp"
+        android:scrollbars="none"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="2dp"
+                android:paddingBottom="2dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="显示"
+                    android:textColor="#F3F4F6"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:text="画面与外设"
+                    android:textColor="#6E6F78"
+                    android:textSize="10.5sp" />
+
+                <ImageView
+                    android:id="@+id/btn_display_close"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:background="@drawable/bg_side_xbtn"
+                    android:clickable="true"
+                    android:contentDescription="关闭"
+                    android:focusable="true"
+                    android:padding="5dp"
+                    android:src="@drawable/ic_x"
+                    android:tint="#B5B6BE" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tv_settings_summary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="7dp"
+                android:background="@drawable/bg_summary_strip"
+                android:drawableStart="@drawable/ic_check_circle"
+                android:drawablePadding="7dp"
+                android:drawableTint="#9CC0FF"
+                android:gravity="center_vertical"
+                android:paddingStart="10dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="8dp"
+                android:text="当前：1920 × 1080 · 30fps · 码率上限 5.5 Mbps"
+                android:textColor="#B4B5BD"
+                android:textSize="10.5sp" />
+
+            <TextView
+                style="@style/SideLabel"
+                android:text="画面" />
+
+            <LinearLayout style="@style/SideCard">
+
+                <!-- 清晰度 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingStart="10dp"
+                    android:paddingTop="9dp"
+                    android:paddingEnd="10dp"
+                    android:paddingBottom="9dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            style="@style/SideTitle"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="清晰度" />
+
+                        <TextView
+                            android:id="@+id/tv_quality_value"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="高清 1920"
+                            android:textColor="#9CC0FF"
+                            android:textSize="10.5sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="5dp"
+                        android:background="@drawable/bg_side_seg"
+                        android:orientation="horizontal"
+                        android:padding="3dp">
+
+                        <TextView
+                            android:id="@+id/opt_1280"
+                            android:layout_width="0dp"
+                            android:layout_height="36dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_side_seg_item"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:includeFontPadding="false"
+                            android:lineSpacingExtra="1dp"
+                            android:text="流畅&#10;1280"
+                            android:textColor="@color/seg_text"
+                            android:textSize="9.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/opt_1600"
+                            android:layout_width="0dp"
+                            android:layout_height="36dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_side_seg_item"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:includeFontPadding="false"
+                            android:lineSpacingExtra="1dp"
+                            android:text="标清&#10;1600"
+                            android:textColor="@color/seg_text"
+                            android:textSize="9.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/opt_1920"
+                            android:layout_width="0dp"
+                            android:layout_height="36dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_side_seg_item"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:includeFontPadding="false"
+                            android:lineSpacingExtra="1dp"
+                            android:text="高清&#10;1920"
+                            android:textColor="@color/seg_text"
+                            android:textSize="9.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/opt_2560"
+                            android:layout_width="0dp"
+                            android:layout_height="36dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_side_seg_item"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:includeFontPadding="false"
+                            android:lineSpacingExtra="1dp"
+                            android:text="超清&#10;2560"
+                            android:textColor="@color/seg_text"
+                            android:textSize="9.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/opt_3840"
+                            android:layout_width="0dp"
+                            android:layout_height="36dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_side_seg_item"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:includeFontPadding="false"
+                            android:lineSpacingExtra="1dp"
+                            android:text="原画&#10;3840"
+                            android:textColor="@color/seg_text"
+                            android:textSize="9.5sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="#12FFFFFF" />
+
+                <!-- 帧率 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingStart="10dp"
+                    android:paddingTop="9dp"
+                    android:paddingEnd="10dp"
+                    android:paddingBottom="7dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            style="@style/SideTitle"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="帧率" />
+
+                        <TextView
+                            android:id="@+id/tv_fps_value"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="30 帧/秒"
+                            android:textColor="#9CC0FF"
+                            android:textSize="10.5sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <SeekBar
+                        android:id="@+id/seek_fps"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:max="59"
+                        android:progress="29"
+                        android:progressBackgroundTint="#1B1B1F"
+                        android:progressTint="#3B7DFF"
+                        android:splitTrack="false"
+                        android:thumbTint="#FFFFFF" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:fontFamily="monospace"
+                            android:text="1"
+                            android:textColor="#6E6F78"
+                            android:textSize="9.5sp" />
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:gravity="center"
+                            android:text="30 推荐"
+                            android:textColor="#9CC0FF"
+                            android:textSize="9.5sp" />
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:fontFamily="monospace"
+                            android:gravity="end"
+                            android:text="60"
+                            android:textColor="#6E6F78"
+                            android:textSize="9.5sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="#12FFFFFF" />
+
+                <!-- 码率上限 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingStart="7dp"
+                    android:paddingTop="9dp"
+                    android:paddingEnd="7dp"
+                    android:paddingBottom="6dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="3dp"
+                        android:paddingEnd="3dp">
+
+                        <TextView
+                            style="@style/SideTitle"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="码率上限（清晰度）" />
+
+                        <TextView
+                            android:id="@+id/tv_bitrate_value"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="6 Mbps"
+                            android:textColor="#9CC0FF"
+                            android:textSize="10.5sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:id="@+id/opt_br_3000"
+                            style="@style/QCard">
+
+                            <FrameLayout
+                                style="@style/QDot"
+                                android:duplicateParentState="true">
+
+                                <ImageView
+                                    android:layout_width="12dp"
+                                    android:layout_height="12dp"
+                                    android:contentDescription="均衡"
+                                    android:duplicateParentState="true"
+                                    android:src="@drawable/ic_wifi"
+                                    android:tint="@color/qcard_icon" />
+                            </FrameLayout>
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="6dp"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:duplicateParentState="true"
+                                    android:singleLine="true"
+                                    android:text="均衡 · 3M"
+                                    android:textColor="@color/qcard_title"
+                                    android:textSize="10.5sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="1dp"
+                                    android:duplicateParentState="true"
+                                    android:singleLine="true"
+                                    android:text="省流 / 手机热点"
+                                    android:textColor="@color/qcard_desc"
+                                    android:textSize="8.5sp" />
+                            </LinearLayout>
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:id="@+id/opt_br_6000"
+                            style="@style/QCard">
+
+                            <FrameLayout
+                                style="@style/QDot"
+                                android:duplicateParentState="true">
+
+                                <ImageView
+                                    android:layout_width="12dp"
+                                    android:layout_height="12dp"
+                                    android:contentDescription="清晰"
+                                    android:duplicateParentState="true"
+                                    android:src="@drawable/ic_check"
+                                    android:tint="@color/qcard_icon" />
+                            </FrameLayout>
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="6dp"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:duplicateParentState="true"
+                                    android:singleLine="true"
+                                    android:text="清晰 · 6M"
+                                    android:textColor="@color/qcard_title"
+                                    android:textSize="10.5sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="1dp"
+                                    android:duplicateParentState="true"
+                                    android:singleLine="true"
+                                    android:text="1080p 推荐"
+                                    android:textColor="@color/qcard_desc"
+                                    android:textSize="8.5sp" />
+                            </LinearLayout>
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:id="@+id/opt_br_10000"
+                            style="@style/QCard">
+
+                            <FrameLayout
+                                style="@style/QDot"
+                                android:duplicateParentState="true">
+
+                                <ImageView
+                                    android:layout_width="12dp"
+                                    android:layout_height="12dp"
+                                    android:contentDescription="极清"
+                                    android:duplicateParentState="true"
+                                    android:src="@drawable/ic_zap"
+                                    android:tint="@color/qcard_icon" />
+                            </FrameLayout>
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="6dp"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:duplicateParentState="true"
+                                    android:singleLine="true"
+                                    android:text="极清 · 10M"
+                                    android:textColor="@color/qcard_title"
+                                    android:textSize="10.5sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="1dp"
+                                    android:duplicateParentState="true"
+                                    android:singleLine="true"
+                                    android:text="2K / 4K 流畅"
+                                    android:textColor="@color/qcard_desc"
+                                    android:textSize="8.5sp" />
+                            </LinearLayout>
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:id="@+id/opt_br_15000"
+                            style="@style/QCard">
+
+                            <FrameLayout
+                                style="@style/QDot"
+                                android:duplicateParentState="true">
+
+                                <ImageView
+                                    android:layout_width="12dp"
+                                    android:layout_height="12dp"
+                                    android:contentDescription="原画级"
+                                    android:duplicateParentState="true"
+                                    android:src="@drawable/ic_target"
+                                    android:tint="@color/qcard_icon" />
+                            </FrameLayout>
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="6dp"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:duplicateParentState="true"
+                                    android:singleLine="true"
+                                    android:text="原画级 · 15M"
+                                    android:textColor="@color/qcard_title"
+                                    android:textSize="10.5sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="1dp"
+                                    android:duplicateParentState="true"
+                                    android:singleLine="true"
+                                    android:text="4K 原画最佳"
+                                    android:textColor="@color/qcard_desc"
+                                    android:textSize="8.5sp" />
+                            </LinearLayout>
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                style="@style/SideLabel"
+                android:text="外设" />
+
+            <LinearLayout style="@style/SideCard">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingStart="10dp"
+                    android:paddingTop="9dp"
+                    android:paddingEnd="10dp"
+                    android:paddingBottom="7dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            style="@style/SideTitle"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="鼠标灵敏度（游戏模式）" />
+
+                        <TextView
+                            android:id="@+id/tv_sens_value_display"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="1.5x"
+                            android:textColor="#9CC0FF"
+                            android:textSize="10.5sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <SeekBar
+                        android:id="@+id/seek_sens_display"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:max="25"
+                        android:progress="10"
+                        android:progressBackgroundTint="#1B1B1F"
+                        android:progressTint="#3B7DFF"
+                        android:splitTrack="false"
+                        android:thumbTint="#FFFFFF" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:fontFamily="monospace"
+                            android:text="0.5x"
+                            android:textColor="#6E6F78"
+                            android:textSize="9.5sp" />
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:gravity="center"
+                            android:text="1.5x"
+                            android:textColor="#6E6F78"
+                            android:textSize="9.5sp" />
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:fontFamily="monospace"
+                            android:gravity="end"
+                            android:text="3.0x"
+                            android:textColor="#6E6F78"
+                            android:textSize="9.5sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="#12FFFFFF" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingStart="7dp"
+                    android:paddingTop="8dp"
+                    android:paddingEnd="7dp"
+                    android:paddingBottom="6dp">
+
+                    <TextView
+                        style="@style/SideTitle"
+                        android:layout_marginStart="3dp"
+                        android:text="鼠标与系统按键" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/btn_right"
+                            style="@style/SideMiniButton"
+                            android:text="右键" />
+
+                        <TextView
+                            android:id="@+id/btn_wheel_up"
+                            style="@style/SideMiniButton"
+                            android:text="上滚" />
+
+                        <TextView
+                            android:id="@+id/btn_wheel_down"
+                            style="@style/SideMiniButton"
+                            android:text="下滚" />
+
+                        <TextView
+                            android:id="@+id/btn_esc"
+                            style="@style/SideMiniButton"
+                            android:text="Esc" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/btn_enter"
+                            style="@style/SideMiniButton"
+                            android:text="Enter" />
+
+                        <TextView
+                            android:id="@+id/btn_mod_ctrl"
+                            style="@style/SideMiniButton"
+                            android:text="Ctrl" />
+
+                        <TextView
+                            android:id="@+id/btn_mod_alt"
+                            style="@style/SideMiniButton"
+                            android:text="Alt" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/btn_back"
+                            style="@style/SideMiniButton"
+                            android:text="返回"
+                            android:visibility="gone" />
+
+                        <TextView
+                            android:id="@+id/btn_home"
+                            style="@style/SideMiniButton"
+                            android:text="主页"
+                            android:visibility="gone" />
+
+                        <TextView
+                            android:id="@+id/btn_recents"
+                            style="@style/SideMiniButton"
+                            android:text="多任务"
+                            android:visibility="gone" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="2dp"
+                android:layout_marginTop="7dp"
+                android:lineSpacingExtra="2dp"
+                android:text="改档位实时生效：被控端按新参数自动重启编码（约 0.5 秒）"
+                android:textColor="#6E6F78"
+                android:textSize="10sp" />
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- ==================== 键盘侧边栏 ==================== -->
+    <ScrollView
+        android:id="@+id/keyboard_panel"
+        android:layout_width="300dp"
+        android:layout_height="match_parent"
+        android:layout_gravity="end"
+        android:layout_marginEnd="54dp"
+        android:background="@drawable/bg_side_panel"
+        android:clickable="true"
+        android:elevation="10dp"
+        android:fillViewport="true"
+        android:focusable="true"
+        android:padding="10dp"
+        android:scrollbars="none"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="2dp"
+                android:paddingBottom="2dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="键盘"
+                    android:textColor="#F3F4F6"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:text="打字 · 实时发送"
+                    android:textColor="#6E6F78"
+                    android:textSize="10.5sp" />
+
+                <ImageView
+                    android:id="@+id/btn_keyboard_header_close"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:background="@drawable/bg_side_xbtn"
+                    android:clickable="true"
+                    android:contentDescription="关闭"
+                    android:focusable="true"
+                    android:padding="5dp"
+                    android:src="@drawable/ic_x"
+                    android:tint="#B5B6BE" />
+            </LinearLayout>
+
+            <com.remotecontrol.RemoteInputEditText
+                android:id="@+id/et_keyboard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="7dp"
+                android:background="@drawable/bg_side_input"
+                android:gravity="top|start"
+                android:hint="直接打字，内容会实时发送到电脑（支持中文输入法）"
+                android:imeOptions="actionNone"
+                android:inputType="textMultiLine"
+                android:maxLines="3"
+                android:minHeight="64dp"
+                android:padding="9dp"
+                android:textColor="#F3F4F6"
+                android:textColorHint="#7F8089"
+                android:textSize="12sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="7dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/btn_kb_send"
+                    style="@style/SideActionButtonPrimary"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="6dp"
+                    android:drawableStart="@drawable/ic_send"
+                    android:drawableTint="#FFFFFF"
+                    android:text="发送" />
+
+                <TextView
+                    android:id="@+id/btn_kb_clear"
+                    style="@style/SideActionButton"
+                    android:layout_marginEnd="6dp"
+                    android:drawableStart="@drawable/ic_trash"
+                    android:drawableTint="#DDDEE4"
+                    android:text="清空" />
+
+                <TextView
+                    android:id="@+id/btn_keyboard_close"
+                    style="@style/SideActionButton"
+                    android:text="收起" />
+            </LinearLayout>
+
+            <TextView
+                style="@style/SideLabel"
+                android:text="快捷按键" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/btn_qk_esc"
+                    style="@style/SideKey"
+                    android:text="Esc" />
+
+                <TextView
+                    android:id="@+id/btn_qk_tab"
+                    style="@style/SideKey"
+                    android:text="Tab" />
+
+                <TextView
+                    android:id="@+id/btn_qk_enter"
+                    style="@style/SideKey"
+                    android:text="回车" />
+
+                <TextView
+                    android:id="@+id/btn_qk_backspace"
+                    style="@style/SideKey"
+                    android:text="退格" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/btn_qk_up"
+                    style="@style/SideKey"
+                    android:text="↑" />
+
+                <TextView
+                    android:id="@+id/btn_qk_down"
+                    style="@style/SideKey"
+                    android:text="↓" />
+
+                <TextView
+                    android:id="@+id/btn_qk_left"
+                    style="@style/SideKey"
+                    android:text="←" />
+
+                <TextView
+                    android:id="@+id/btn_qk_right"
+                    style="@style/SideKey"
+                    android:text="→" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="2dp"
+                android:layout_marginTop="8dp"
+                android:lineSpacingExtra="2dp"
+                android:text="打字内容实时发送（支持中文输入法）；收起面板后画面恢复全屏，虚拟按键只在游戏模式显示"
+                android:textColor="#6E6F78"
+                android:textSize="10sp" />
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- ==================== 快捷指令侧边栏 ==================== -->
+    <ScrollView
+        android:id="@+id/shortcuts_panel"
+        android:layout_width="300dp"
+        android:layout_height="match_parent"
+        android:layout_gravity="end"
+        android:layout_marginEnd="54dp"
+        android:background="@drawable/bg_side_panel"
+        android:clickable="true"
+        android:elevation="10dp"
+        android:fillViewport="true"
+        android:focusable="true"
+        android:padding="10dp"
+        android:scrollbars="none"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="2dp"
+                android:paddingBottom="2dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="快捷指令"
+                    android:textColor="#F3F4F6"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:text="点一下发到电脑"
+                    android:textColor="#6E6F78"
+                    android:textSize="10.5sp" />
+
+                <ImageView
+                    android:id="@+id/btn_shortcuts_close"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:background="@drawable/bg_side_xbtn"
+                    android:clickable="true"
+                    android:contentDescription="关闭"
+                    android:focusable="true"
+                    android:padding="5dp"
+                    android:src="@drawable/ic_x"
+                    android:tint="#B5B6BE" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/shortcut_container"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="7dp"
+                android:orientation="vertical" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="2dp"
+                android:layout_marginTop="2dp"
+                android:text="一键发送常用组合键到电脑，不用打开键盘也能按"
+                android:textColor="#6E6F78"
+                android:textSize="10sp" />
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- 侧边栏收起时：右下角小按钮，点一下展开图标栏 + 操作面板 -->
+    <FrameLayout
+        android:id="@+id/rail_handle"
+        android:layout_width="46dp"
+        android:layout_height="46dp"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="14dp"
+        android:layout_marginBottom="14dp"
+        android:background="@drawable/bg_rail_handle"
+        android:clickable="true"
+        android:contentDescription="打开侧边栏"
+        android:elevation="12dp"
+        android:focusable="true"
+        android:visibility="gone">
+
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_gravity="center"
+            android:contentDescription="打开侧边栏"
+            android:src="@drawable/ic_sliders"
+            android:tint="#FFFFFF" />
+    </FrameLayout>
+
+    <!-- 最右侧竖排图标栏（参考 UU远程 右边缘，半透明压在画面上） -->
+    <LinearLayout
+        android:id="@+id/rail"
+        android:layout_width="54dp"
+        android:layout_height="match_parent"
+        android:layout_gravity="end"
+        android:background="@drawable/bg_rail"
+        android:elevation="12dp"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingTop="10dp"
+        android:paddingBottom="12dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/rail_operate"
+            style="@style/RailItem">
+
+            <ImageView
+                style="@style/RailIcon"
+                android:contentDescription="操作"
+                android:src="@drawable/ic_sliders" />
+
+            <TextView
+                style="@style/RailLabel"
+                android:text="操作" />
+
+            <View
+                android:id="@+id/rail_ind_operate"
+                android:layout_width="14dp"
+                android:layout_height="2dp"
+                android:layout_marginTop="2dp"
+                android:background="#3B7DFF"
+                android:visibility="invisible" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/rail_keyboard"
+            style="@style/RailItem">
+
+            <ImageView
+                style="@style/RailIcon"
+                android:contentDescription="键盘"
+                android:src="@drawable/ic_keyboard" />
+
+            <TextView
+                style="@style/RailLabel"
+                android:text="键盘" />
+
+            <View
+                android:id="@+id/rail_ind_keyboard"
+                android:layout_width="14dp"
+                android:layout_height="2dp"
+                android:layout_marginTop="2dp"
+                android:background="#3B7DFF"
+                android:visibility="invisible" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/rail_shortcuts"
+            style="@style/RailItem">
+
+            <ImageView
+                style="@style/RailIcon"
+                android:contentDescription="快捷"
+                android:src="@drawable/ic_zap" />
+
+            <TextView
+                style="@style/RailLabel"
+                android:text="快捷" />
+
+            <View
+                android:id="@+id/rail_ind_shortcuts"
+                android:layout_width="14dp"
+                android:layout_height="2dp"
+                android:layout_marginTop="2dp"
+                android:background="#3B7DFF"
+                android:visibility="invisible" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/rail_display"
+            style="@style/RailItem">
+
+            <ImageView
+                style="@style/RailIcon"
+                android:contentDescription="显示"
+                android:src="@drawable/ic_monitor" />
+
+            <TextView
+                style="@style/RailLabel"
+                android:text="显示" />
+
+            <View
+                android:id="@+id/rail_ind_display"
+                android:layout_width="14dp"
+                android:layout_height="2dp"
+                android:layout_marginTop="2dp"
+                android:background="#3B7DFF"
+                android:visibility="invisible" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <LinearLayout
+            android:id="@+id/rail_disconnect"
+            style="@style/RailItem">
+
+            <ImageView
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:contentDescription="断开"
+                android:src="@drawable/ic_power"
+                android:tint="#FF8E88" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:singleLine="true"
+                android:text="断开"
+                android:textColor="#FF8E88"
+                android:textSize="9sp"
+                android:textStyle="bold" />
+
+            <View
+                android:layout_width="14dp"
+                android:layout_height="2dp"
+                android:layout_marginTop="2dp"
+                android:background="#00000000" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- 永久链接申请等待层 -->
     <LinearLayout
         android:id="@+id/link_pending_panel"
         android:layout_width="match_parent"
@@ -197,14 +2312,14 @@
             <ProgressBar
                 android:layout_width="34dp"
                 android:layout_height="34dp"
-                android:indeterminateTint="#58A6FF" />
+                android:indeterminateTint="#3B7DFF" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
                 android:text="正在申请永久链接"
-                android:textColor="#F0F6FC"
+                android:textColor="#F3F4F6"
                 android:textSize="16sp"
                 android:textStyle="bold" />
 
@@ -215,491 +2330,28 @@
                 android:gravity="center"
                 android:lineSpacingExtra="3dp"
                 android:text="等待对方同意，期间双方暂停操作\n超过 60 秒未处理会自动取消"
-                android:textColor="#8B949E"
+                android:textColor="#A0A1AA"
                 android:textSize="12sp" />
         </LinearLayout>
     </LinearLayout>
 
-    <!-- 悬浮球：平时只露出这一个按钮，界面保持干净 -->
-    <LinearLayout
-        android:id="@+id/fab"
-        android:layout_width="52dp"
-        android:layout_height="52dp"
-        android:layout_gravity="bottom|end"
-        android:layout_margin="22dp"
-        android:background="@drawable/bg_fab"
-        android:clickable="true"
-        android:elevation="10dp"
+    <!-- 常驻隐藏输入框：外接键盘不打开面板时，输入法也要有落点才能组词上屏 -->
+    <com.remotecontrol.RemoteInputEditText
+        android:id="@+id/et_hidden_input"
+        android:layout_width="1dp"
+        android:layout_height="1dp"
+        android:layout_gravity="bottom|start"
+        android:alpha="0"
+        android:background="@null"
+        android:cursorVisible="false"
         android:focusable="true"
-        android:gravity="center"
-        android:visibility="gone">
-
-        <ImageView
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:contentDescription="工具栏"
-            android:src="@drawable/ic_mouse" />
-    </LinearLayout>
-
-    <!-- 展开后的工具栏（悬浮在画面上） -->
-    <LinearLayout
-        android:id="@+id/tool_bar"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom"
-        android:layout_margin="12dp"
-        android:background="@drawable/bg_tool_panel"
-        android:elevation="12dp"
-        android:orientation="vertical"
-        android:visibility="gone">
-
-        <!-- 状态行 -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="18dp"
-            android:paddingEnd="18dp"
-            android:paddingTop="10dp"
-            android:paddingBottom="2dp">
-
-            <View
-                android:layout_width="7dp"
-                android:layout_height="7dp"
-                android:background="@drawable/bg_dot_green" />
-
-            <TextView
-                android:id="@+id/tv_device_name"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:text="未连接"
-                android:textColor="#F0F6FC"
-                android:textSize="13sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/tv_fps"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="-- FPS"
-                android:textColor="#3FB950"
-                android:textSize="11sp" />
-        </LinearLayout>
-
-        <!-- 按钮行 -->
-        <HorizontalScrollView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:scrollbars="none">
-
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:padding="5dp">
-
-                <!-- 电脑模式 -->
-                <LinearLayout
-                    android:id="@+id/btn_right"
-                    style="@style/ToolIconButton">
-
-                    <ImageView
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:contentDescription="右键"
-                        android:src="@drawable/ic_mouse" />
-
-                    <TextView
-                        style="@style/ToolIconText"
-                        android:text="右键" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/btn_wheel_up"
-                    style="@style/ToolIconButton">
-
-                    <ImageView
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:contentDescription="上滚"
-                        android:src="@drawable/ic_scroll_up" />
-
-                    <TextView
-                        style="@style/ToolIconText"
-                        android:text="上滚" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/btn_wheel_down"
-                    style="@style/ToolIconButton">
-
-                    <ImageView
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:contentDescription="下滚"
-                        android:src="@drawable/ic_scroll_down" />
-
-                    <TextView
-                        style="@style/ToolIconText"
-                        android:text="下滚" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/btn_keyboard"
-                    style="@style/ToolIconButton">
-
-                    <ImageView
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:contentDescription="键盘"
-                        android:src="@drawable/ic_keyboard" />
-
-                    <TextView
-                        style="@style/ToolIconText"
-                        android:text="键盘" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/btn_esc"
-                    style="@style/ToolIconButton">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="20dp"
-                        android:gravity="center"
-                        android:text="Esc"
-                        android:textColor="#E6EDF3"
-                        android:textSize="13sp" />
-
-                    <TextView
-                        style="@style/ToolIconText"
-                        android:text="退出" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/btn_enter"
-                    style="@style/ToolIconButton">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="20dp"
-                        android:gravity="center"
-                        android:text="⏎"
-                        android:textColor="#E6EDF3"
-                        android:textSize="15sp" />
-
-                    <TextView
-                        style="@style/ToolIconText"
-                        android:text="回车" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/btn_mod_ctrl"
-                    style="@style/ToolIconButton">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="20dp"
-                        android:gravity="center"
-                        android:text="Ctrl"
-                        android:textColor="#E6EDF3"
-                        android:textSize="13sp" />
-
-                    <TextView
-                        style="@style/ToolIconText"
-                        android:text="组合" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/btn_mod_alt"
-                    style="@style/ToolIconButton">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="20dp"
-                        android:gravity="center"
-                        android:text="Alt"
-                        android:textColor="#E6EDF3"
-                        android:textSize="13sp" />
-
-                    <TextView
-                        style="@style/ToolIconText"
-                        android:text="组合" />
-                </LinearLayout>
-
-                <!-- 手机模式 -->
-                <LinearLayout
-                    android:id="@+id/btn_back"
-                    style="@style/ToolIconButton">
-
-                    <ImageView
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:contentDescription="返回"
-                        android:src="@drawable/ic_scroll_up" />
-
-                    <TextView
-                        style="@style/ToolIconText"
-                        android:text="返回" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/btn_home"
-                    style="@style/ToolIconButton">
-
-                    <ImageView
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:contentDescription="主页"
-                        android:src="@drawable/ic_scroll_up" />
-
-                    <TextView
-                        style="@style/ToolIconText"
-                        android:text="主页" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/btn_recents"
-                    style="@style/ToolIconButton">
-
-                    <ImageView
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:contentDescription="任务"
-                        android:src="@drawable/ic_scroll_up" />
-
-                    <TextView
-                        style="@style/ToolIconText"
-                        android:text="任务" />
-                </LinearLayout>
-
-                <!-- 通用 -->
-                <LinearLayout
-                    android:id="@+id/btn_link"
-                    style="@style/ToolIconButton">
-
-                    <ImageView
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:contentDescription="永久链接"
-                        android:src="@drawable/ic_link" />
-
-                    <TextView
-                        style="@style/ToolIconText"
-                        android:text="永久链接" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/btn_settings"
-                    style="@style/ToolIconButton">
-
-                    <ImageView
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:contentDescription="设置"
-                        android:src="@drawable/ic_settings" />
-
-                    <TextView
-                        style="@style/ToolIconText"
-                        android:text="设置" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/btn_disconnect"
-                    style="@style/ToolIconButton"
-                    android:layout_marginEnd="0dp">
-
-                    <ImageView
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:contentDescription="断开"
-                        android:src="@drawable/ic_gesture_off" />
-
-                    <TextView
-                        style="@style/ToolIconText"
-                        android:text="断开" />
-                </LinearLayout>
-
-            </LinearLayout>
-        </HorizontalScrollView>
-
-    </LinearLayout>
-
-    <!-- 键盘输入区 -->
-    <LinearLayout
-        android:id="@+id/keyboard_panel"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom"
-        android:layout_margin="10dp"
-        android:background="@drawable/bg_tool_panel"
-        android:elevation="12dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:padding="8dp"
-        android:visibility="gone">
-
-        <com.remotecontrol.RemoteInputEditText
-            android:id="@+id/et_keyboard"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:background="@drawable/edit_text_bg"
-            android:hint="直接打字，内容会实时发送到电脑"
-            android:imeOptions="actionNone"
-            android:inputType="textMultiLine"
-            android:maxLines="3"
-            android:padding="12dp"
-            android:textColor="#E6EDF3"
-            android:textColorHint="#484F58"
-            android:textSize="15sp" />
-
-        <Button
-            android:id="@+id/btn_keyboard_close"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:background="@drawable/btn_secondary_bg"
-            android:minWidth="0dp"
-            android:paddingHorizontal="16dp"
-            android:paddingVertical="12dp"
-            android:text="收起"
-            android:textColor="#58A6FF"
-            android:textSize="13sp" />
-
-    </LinearLayout>
-
-    <!-- 画面设置面板 -->
-    <LinearLayout
-        android:id="@+id/settings_panel"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom"
-        android:layout_margin="10dp"
-        android:background="@drawable/bg_settings_panel"
-        android:elevation="12dp"
-        android:orientation="vertical"
-        android:padding="18dp"
-        android:visibility="gone">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="画面设置"
-                android:textColor="#F0F6FC"
-                android:textSize="16sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/btn_settings_close"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:padding="6dp"
-                android:text="完成"
-                android:textColor="#58A6FF"
-                android:textSize="14sp" />
-        </LinearLayout>
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="清晰度"
-            android:textColor="#8B949E"
-            android:textSize="12sp" />
-
-        <HorizontalScrollView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:scrollbars="none">
-
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:id="@+id/opt_1280"
-                    style="@style/OptionChip"
-                    android:text="流畅" />
-
-                <TextView
-                    android:id="@+id/opt_1600"
-                    style="@style/OptionChip"
-                    android:text="标清" />
-
-                <TextView
-                    android:id="@+id/opt_1920"
-                    style="@style/OptionChip"
-                    android:text="高清" />
-
-                <TextView
-                    android:id="@+id/opt_2560"
-                    style="@style/OptionChip"
-                    android:text="超清" />
-
-                <TextView
-                    android:id="@+id/opt_3840"
-                    style="@style/OptionChip"
-                    android:text="原画" />
-            </LinearLayout>
-        </HorizontalScrollView>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="帧率"
-                android:textColor="#8B949E"
-                android:textSize="12sp" />
-
-            <TextView
-                android:id="@+id/tv_fps_value"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="20 帧/秒"
-                android:textColor="#58A6FF"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <SeekBar
-            android:id="@+id/seek_fps"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:max="29"
-            android:progress="19" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:text="原画=电脑原生分辨率，最清晰但最占带宽；网络卡顿时调低会更流畅"
-            android:textColor="#484F58"
-            android:textSize="11sp" />
-
-    </LinearLayout>
+        android:focusableInTouchMode="true"
+        android:imeOptions="actionNone|flagNoExtractUi|flagNoFullscreen"
+        android:importantForAutofill="no"
+        android:inputType="textMultiLine"
+        android:padding="0dp"
+        android:textColor="@android:color/transparent"
+        android:textColorHighlight="@android:color/transparent"
+        android:textSize="1sp" />
 
 </FrameLayout>

@@ -4,6 +4,7 @@ const http = require('http');
 const https = require('https');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 
 const app = express();
 
@@ -38,7 +39,8 @@ if (fs.existsSync(certPath) && fs.existsSync(keyPath)) {
 } else {
     server = http.createServer(app);
 }
-const wss = new WebSocketServer({ server });
+// 单帧 JPEG 不会超过这个量级，限制异常大包耗尽内存
+const wss = new WebSocketServer({ server, maxPayload: 16 * 1024 * 1024 });
 
 // 静态托管 Web 控制端
 const webControllerDir = fs.existsSync(path.join(__dirname, 'web-controller'))
@@ -97,7 +99,20 @@ function saveBindings() {
 loadBindings();
 
 function randomToken() {
-    return require('crypto').randomBytes(24).toString('hex');
+    return crypto.randomBytes(24).toString('hex');
+}
+
+function createSession(code) {
+    return {
+        code, device: null, controller: null,
+        deviceInfo: null, deviceId: '', controllerId: '', controllerName: '',
+        confirmed: false, active: false, queued: false,
+        linkPending: false, linkTimer: null,
+        // 只有真正配对过的控制端才算已授权；掉线后凭 resumeToken 恢复
+        controllerApproved: false,
+        deviceResumeToken: randomToken(),
+        controllerResumeToken: randomToken()
+    };
 }
 
 function sendJson(ws, obj) {
@@ -141,35 +156,39 @@ function syncDeviceName(deviceId, deviceName) {
     if (changed) saveBindings();
 }
 
-/** 把控制端挂到设备会话上；autoAccept 直接配对，否则等设备确认 */
-function attachLinkController(session, controllerWs, binding) {
+/** 把控制端挂到设备会话上；永久链接 token 或会话恢复凭证决定能否免确认 */
+function attachLinkController(session, controllerWs, binding, resumeToken = '') {
     if (!controllerWs || controllerWs.readyState !== WebSocket.OPEN) return false;
     if (!session.device || session.device.readyState !== WebSocket.OPEN) return false;
 
-    // 一机一控（同一个控制端重连时替换旧连接）
-    if (session.controller && session.controller !== controllerWs
-        && session.controller.readyState === WebSocket.OPEN) {
-        if (session.controllerId && session.controllerId === binding.controllerId) {
-            try { session.controller.close(4001, 'replaced'); } catch (e) { /* 忽略 */ }
-            session.controller = null;
-            session.confirmed = false;
-            releaseSessionSlot(session);
-            console.log(`[${session.code}] 同一控制端重连，已替换旧连接`);
-        } else {
+    // 一机一控（同一永久链接的控制端重连时替换旧连接）
+    if (session.controller && session.controller !== controllerWs) {
+        const sameLinkedClient = session.controller.readyState === WebSocket.OPEN
+            && session.controllerId && session.controllerId === binding.controllerId;
+        if (session.controller.readyState === WebSocket.OPEN && !sameLinkedClient) {
             sendJson(controllerWs, { type: 'busy' });
             try { controllerWs.close(4002, 'busy'); } catch (e) { /* 忽略 */ }
             console.log(`[${session.code}] 永久链接被阻拦：设备已被其他控制端占用`);
             return false;
         }
+        try { session.controller.close(4001, 'replaced'); } catch (e) { /* 忽略 */ }
+        session.controller = null;
+        session.confirmed = false;
+        session.controllerApproved = false;
+        releaseSessionSlot(session);
+        if (sameLinkedClient) console.log(`[${session.code}] 同一控制端重连，已替换旧连接`);
     }
 
     session.controller = controllerWs;
     session.controllerId = binding.controllerId;
     session.controllerName = binding.controllerName || '';
     session.confirmed = false;
+    // 即使绑定设置了每次确认，本次会话内的合法重连也不用反复确认
+    const canResume = !!resumeToken && resumeToken === session.controllerResumeToken;
+    session.controllerApproved = canResume;
     wsToCode.set(controllerWs, session.code);
 
-    if (binding.autoAccept !== false) {
+    if (binding.autoAccept !== false || canResume) {
         pairSession(session);
     } else {
         sendJson(controllerWs, { type: 'waiting_confirmation' });
@@ -178,20 +197,17 @@ function attachLinkController(session, controllerWs, binding) {
     return true;
 }
 
-/** 当前会话的控制端是否是该设备已绑定且免确认的信任设备 */
-function trustedBindingFor(session) {
-    if (!session.deviceId || !session.controllerId) return false;
-    const b = bindings.find(x => x.deviceId === session.deviceId
-        && x.controllerId === session.controllerId);
-    return !!b && b.autoAccept !== false;
-}
-
 /** 真正建立连接（含排队处理） */
 function pairSession(session) {
     if (!session.device || session.device.readyState !== WebSocket.OPEN
         || !session.controller || session.controller.readyState !== WebSocket.OPEN) {
         return;
     }
+    // 重复 confirm_connection 不能重复占用并发名额
+    if (session.active) return;
+
+    // 到这里说明设备已确认，或控制端带了合法永久链接/恢复凭证
+    session.controllerApproved = true;
 
     if (activeSessions >= MAX_CONCURRENT) {
         session.confirmed = false;
@@ -212,7 +228,8 @@ function pairSession(session) {
     sendJson(session.controller, {
         type: 'paired',
         deviceInfo: session.deviceInfo || {},
-        linked: !!session.controllerId
+        linked: !!session.controllerId,
+        resumeToken: session.controllerResumeToken
     });
     sendJson(session.device, { type: 'paired', controllerName: session.controllerName || '' });
     console.log(`[${session.code}] 已连接（活跃 ${activeSessions}/${MAX_CONCURRENT}）`);
@@ -302,7 +319,8 @@ function handleLinkAnswer(ws, session, msg) {
 function handleLinkRevoke(ws, session, msg) {
     const fromController = ws === session.controller;
     const fromDevice = ws === session.device;
-    if (!fromController && !fromDevice) return;
+    // 未配对成功的控制端不能借 link_revoke 删除别人的绑定
+    if ((fromController && !session.confirmed) || (!fromController && !fromDevice)) return;
 
     const controllerId = fromController
         ? session.controllerId
@@ -357,9 +375,15 @@ function promoteNext() {
         s.queued = false;
         s.active = true;
         s.confirmed = true;
+        s.controllerApproved = true;
         activeSessions++;
-        s.controller.send(JSON.stringify({ type: 'paired', deviceInfo: s.deviceInfo || {} }));
-        s.device.send(JSON.stringify({ type: 'paired' }));
+        s.controller.send(JSON.stringify({
+            type: 'paired',
+            deviceInfo: s.deviceInfo || {},
+            linked: !!s.controllerId,
+            resumeToken: s.controllerResumeToken
+        }));
+        s.device.send(JSON.stringify({ type: 'paired', controllerName: s.controllerName || '' }));
         console.log(`[${code}] 排队轮到，已连接（活跃 ${activeSessions}/${MAX_CONCURRENT}）`);
     }
     if (waitingQueue.length > 0) updateQueuePositions();
@@ -386,8 +410,8 @@ function removeWebSocket(ws) {
     if (code) {
         const session = sessions.get(code);
         if (session) {
-            // 永久链接申请还没结果就断开，通知另一方别再等了
-            if (session.linkPending) {
+            // 只有当前会话成员的断开才取消申请；被替换的旧 socket 不能影响新会话
+            if (session.linkPending && (session.device === ws || session.controller === ws)) {
                 session.linkPending = false;
                 clearTimeout(session.linkTimer);
                 const other = session.device === ws ? session.controller : session.device;
@@ -397,16 +421,26 @@ function removeWebSocket(ws) {
                 session.device = null;
                 session.confirmed = false;
                 releaseSessionSlot(session);
-                if (session.controller && session.controller.readyState === WebSocket.OPEN) {
-                    session.controller.send(JSON.stringify({ type: 'disconnected' }));
-                }
+                console.log(`[${code}] 设备连接断开`);
+                // 设备多半只是网络抖动后 3 秒内重连，先给个缓冲期，
+                // 别让控制端看到一闪而过的“被控设备已断开”。
+                clearTimeout(session.deviceLostTimer);
+                session.deviceLostTimer = setTimeout(() => {
+                    session.deviceLostTimer = null;
+                    if (session.device) return;
+                    if (session.controller && session.controller.readyState === WebSocket.OPEN) {
+                        session.controller.send(JSON.stringify({ type: 'disconnected' }));
+                    }
+                }, 2500);
             }
             if (session.controller === ws) {
+                console.log(`[${code}] 控制端连接断开`);
                 if (session.device && session.device.readyState === WebSocket.OPEN) {
                     session.device.send(JSON.stringify({ type: 'controller_disconnected' }));
                 }
                 session.controller = null;
                 session.confirmed = false;
+                session.controllerApproved = false;
                 releaseSessionSlot(session);
             }
             // 清理排队中已失效的会话
@@ -424,6 +458,20 @@ function removeWebSocket(ws) {
     if (waitingQueue.length > 0) updateQueuePositions();
 }
 
+/** 判断一段二进制帧是否为包含 IDR 关键帧（NAL type 5）的 H.264 Annex-B 数据 */
+function isH264KeyFrame(buf) {
+    if (!buf || buf.length < 6 || buf[0] !== 0 || buf[1] !== 0) return false;
+    for (let i = 0; i + 4 < buf.length; i++) {
+        if (buf[i] === 0 && buf[i + 1] === 0) {
+            const sc = buf[i + 2] === 1 ? 3 : (buf[i + 2] === 0 && buf[i + 3] === 1 ? 4 : 0);
+            if (!sc) continue;
+            if (i + sc < buf.length && (buf[i + sc] & 0x1f) === 5) return true;
+            i += sc - 1;
+        }
+    }
+    return false;
+}
+
 wss.on('connection', (ws, req) => {
     ws.isAlive = true;
 
@@ -434,9 +482,29 @@ wss.on('connection', (ws, req) => {
             const code = wsToCode.get(ws);
             if (code) {
                 const session = sessions.get(code);
-                if (session && session.confirmed && !session.linkPending
+                if (session && ws === session.device && session.confirmed && !session.linkPending
                     && session.controller && session.controller.readyState === WebSocket.OPEN) {
-                    session.controller.send(data, { binary: true });
+                    const controller = session.controller;
+                    // 控制端长时间不消费（Wi-Fi 卡死/App 冻结）：断开它释放服务器内存，
+                    // 否则 ws 会把这路视频无限堆在服务器内存里把整台机器拖垮
+                    if (controller.bufferedAmount > 16 * 1024 * 1024) {
+                        console.log(`[${code}] 控制端接收严重滞后，断开连接以释放缓冲`);
+                        try { controller.terminate(); } catch (e) { /* 忽略 */ }
+                        return;
+                    }
+                    // 服务器到控制端的出口排队时丢帧到最后的关键帧，避免延迟堆在服务器内存里。
+                    // 高水位后要等缓冲排空到低水位才放行关键帧：4K 关键帧本身可达 1MB+，
+                    // 队列还堵着就连发关键帧的话会把积压越滚越大
+                    if (data.length > 4 && data[0] === 0 && data[1] === 0) {
+                        const HIGH = 256 * 1024;
+                        const LOW = 64 * 1024;
+                        if (controller.bufferedAmount > HIGH) controller.dropVideoUntilKey = true;
+                        if (controller.dropVideoUntilKey) {
+                            if (controller.bufferedAmount > LOW || !isH264KeyFrame(data)) return;
+                            controller.dropVideoUntilKey = false;
+                        }
+                    }
+                    controller.send(data, { binary: true });
                 }
             }
             return;
@@ -450,37 +518,48 @@ wss.on('connection', (ws, req) => {
             return;
         }
 
+        // 应用层心跳：控制端定期 ping，用来判断连接是否已经被中间设备悄悄断开
+        if (msg.type === 'ping') {
+            sendJson(ws, { type: 'pong' });
+            return;
+        }
+
         if (msg.type === 'register') {
+            // 一个 WebSocket 同时只能属于一个会话，避免重复 register 留下悬挂引用
+            removeWebSocket(ws);
+
             if (msg.role === 'device') {
                 let code = String(msg.code || '');
                 const regDeviceId = String(msg.deviceId || '').trim();
+                const resumeToken = String(msg.resumeToken || '').trim();
                 const existing = sessions.get(code);
-                if (code && existing && existing.device
-                    && existing.device !== ws
-                    && existing.device.readyState === WebSocket.OPEN) {
-                    // 同一台设备重连（旧的半死连接还挂着）：踢掉旧的，沿用配对码
-                    if (regDeviceId && existing.deviceId === regDeviceId) {
+                const canResumeDevice = !!existing && !!resumeToken && !!regDeviceId
+                    && resumeToken === existing.deviceResumeToken
+                    && regDeviceId === existing.deviceId;
+
+                if (code && existing && existing.device && existing.device !== ws) {
+                    // 同一台设备持恢复凭证重连才顶替旧连接，不能只凭可伪造的 deviceId
+                    if (existing.device.readyState === WebSocket.OPEN && !canResumeDevice) {
+                        code = generateUniqueCode();
+                    } else {
                         try { existing.device.close(4001, 'replaced'); } catch (e) { /* 忽略 */ }
                         existing.device = null;
                         existing.confirmed = false;
                         releaseSessionSlot(existing);
-                        console.log(`[设备] ${code} 同一设备重连，已替换旧连接`);
-                    } else {
-                        code = generateUniqueCode();
+                        if (canResumeDevice) console.log(`[设备] ${code} 同一设备重连，已替换旧连接`);
                     }
                 } else if (!code) {
                     code = generateUniqueCode();
                 }
 
-                if (!sessions.has(code)) {
-                    sessions.set(code, {
-                        code, device: null, controller: null,
-                        deviceInfo: null, deviceId: '', controllerId: '', controllerName: '',
-                        confirmed: false, active: false, queued: false,
-                        linkPending: false, linkTimer: null
-                    });
-                }
+                if (!sessions.has(code)) sessions.set(code, createSession(code));
                 const session = sessions.get(code);
+                // 设备在缓冲期内回来了，取消“已断开”通知
+                clearTimeout(session.deviceLostTimer);
+                session.deviceLostTimer = null;
+                const resumedDevice = !!resumeToken && !!regDeviceId
+                    && resumeToken === session.deviceResumeToken
+                    && regDeviceId === session.deviceId;
                 session.code = code;
                 session.device = ws;
                 session.deviceInfo = msg.deviceInfo || {};
@@ -501,21 +580,24 @@ wss.on('connection', (ws, req) => {
                     syncDeviceName(deviceId, session.deviceInfo.model || '');
                 }
 
-                ws.send(JSON.stringify({ type: 'registered', role: 'device', code }));
+                ws.send(JSON.stringify({
+                    type: 'registered', role: 'device', code,
+                    resumeToken: session.deviceResumeToken
+                }));
 
                 // 有控制端拿着永久链接在等这台设备上线，直接接上
                 if (session.deviceId && pendingLinks.has(session.deviceId)) {
                     const pending = pendingLinks.get(session.deviceId);
                     pendingLinks.delete(session.deviceId);
-                    if (attachLinkController(session, pending.ws, pending.binding)) {
+                    if (attachLinkController(session, pending.ws, pending.binding, pending.resumeToken)) {
                         console.log(`[设备] 配对码 ${code} 已注册，永久链接控制端已接入`);
                         return;
                     }
                 }
 
                 if (session.controller && session.controller.readyState === WebSocket.OPEN) {
-                    // 已绑定的信任设备重连时直接恢复，不用再问一遍
-                    if (trustedBindingFor(session)) {
+                    // 设备与控制端都持有本次会话的恢复凭证，才允许免确认恢复
+                    if (resumedDevice && session.controllerApproved) {
                         pairSession(session);
                     } else {
                         sendJson(session.controller, { type: 'waiting_confirmation' });
@@ -529,6 +611,7 @@ wss.on('connection', (ws, req) => {
                 // ---- 永久链接：带 token 直接找设备，不用输配对码 ----
                 const linkToken = String(msg.linkToken || '').trim();
                 if (linkToken) {
+                    const resumeToken = String(msg.resumeToken || '').trim();
                     const binding = bindings.find(b => b.token === linkToken);
                     const wantDeviceId = String(msg.deviceId || '').trim();
                     if (!binding || (wantDeviceId && binding.deviceId !== wantDeviceId)) {
@@ -540,38 +623,56 @@ wss.on('connection', (ws, req) => {
                         console.log('[永久链接] token 校验失败');
                         return;
                     }
+                    // 只解除绑定、不建立控制会话；设备离线时也能让旧 token 立即失效
+                    if (msg.revoke === true) {
+                        bindings = bindings.filter(b => b.token !== linkToken);
+                        saveBindings();
+                        const online = findOnlineSessionByDeviceId(binding.deviceId);
+                        if (online) {
+                            sendJson(online.device, { type: 'link_revoked', controllerId: binding.controllerId });
+                            if (online.controllerId === binding.controllerId) {
+                                sendJson(online.controller, { type: 'link_revoked', controllerId: binding.controllerId });
+                            }
+                        }
+                        sendJson(ws, { type: 'link_revoked', controllerId: binding.controllerId });
+                        try { ws.close(1000, 'revoked'); } catch (e) { /* 忽略 */ }
+                        console.log(`[永久链接] 控制端 ${binding.controllerId} 已远程解除设备 ${binding.deviceId}`);
+                        return;
+                    }
+
                     const target = findOnlineSessionByDeviceId(binding.deviceId);
                     if (!target) {
-                        // 设备还没上线，先挂起，等设备注册时自动接上
-                        pendingLinks.set(binding.deviceId, { ws, binding });
+                        // 设备还没上线，先挂起；同一控制端重连时替换旧等待项
+                        const pending = pendingLinks.get(binding.deviceId);
+                        if (pending && pending.ws !== ws && pending.ws.readyState === WebSocket.OPEN) {
+                            if (pending.binding.controllerId !== binding.controllerId) {
+                                sendJson(ws, { type: 'busy' });
+                                try { ws.close(4002, 'busy'); } catch (e) { /* 忽略 */ }
+                                return;
+                            }
+                            try { pending.ws.close(4001, 'replaced'); } catch (e) { /* 忽略 */ }
+                        }
+                        pendingLinks.set(binding.deviceId, { ws, binding, resumeToken });
                         sendJson(ws, { type: 'waiting_for_device', linked: true });
                         console.log(`[永久链接] 设备 ${binding.deviceId} 不在线，等待上线`);
                         return;
                     }
-                    attachLinkController(target, ws, binding);
+                    attachLinkController(target, ws, binding, resumeToken);
                     console.log(`[永久链接] 控制端通过链接接入设备 ${binding.deviceId}`);
                     return;
                 }
 
                 const code = String(msg.code || '');
-                if (!sessions.has(code)) {
-                    sessions.set(code, {
-                        code, device: null, controller: null,
-                        deviceInfo: null, deviceId: '', controllerId: '', controllerName: '',
-                        confirmed: false, active: false, queued: false,
-                        linkPending: false, linkTimer: null
-                    });
-                }
+                if (!sessions.has(code)) sessions.set(code, createSession(code));
                 const session = sessions.get(code);
                 session.code = code;
+                const resumeToken = String(msg.resumeToken || '').trim();
+                // 恢复凭证由服务端在 paired 时下发，不能靠客户端自报的 controllerId 伪造
+                const canResume = !!resumeToken && resumeToken === session.controllerResumeToken;
 
-                // 一机一控：若已有人连接/控制，则阻拦后来者。
-                // 例外：同一个控制端 ID 说明是本机网络抖动后重连，替换掉旧的半死连接。
-                if (session.controller && session.controller !== ws
-                    && session.controller.readyState === WebSocket.OPEN) {
-                    const sameClient = msg.controllerId
-                        && session.controllerId === String(msg.controllerId);
-                    if (!sameClient) {
+                // 一机一控。合法恢复可以替换半死连接，其他人仍然阻拦。
+                if (session.controller && session.controller !== ws) {
+                    if (session.controller.readyState === WebSocket.OPEN && !canResume) {
                         ws.send(JSON.stringify({ type: 'busy' }));
                         try { ws.close(4002, 'busy'); } catch (e) { /* 忽略 */ }
                         console.log(`[控制器] 被阻拦（${code} 已被占用）`);
@@ -580,18 +681,23 @@ wss.on('connection', (ws, req) => {
                     try { session.controller.close(4001, 'replaced'); } catch (e) { /* 忽略 */ }
                     session.controller = null;
                     session.confirmed = false;
+                    session.controllerApproved = false;
                     releaseSessionSlot(session);
-                    console.log(`[控制器] ${code} 同一控制端重连，已替换旧连接`);
+                    if (canResume) console.log(`[控制器] ${code} 合法恢复，已替换旧连接`);
                 }
                 session.controller = ws;
                 wsToCode.set(ws, code);
                 session.confirmed = false;
+                session.controllerApproved = canResume;
                 session.controllerId = String(msg.controllerId || '').trim();
                 session.controllerName = String(msg.controllerName || '').trim();
+                if (!canResume) {
+                    // 新控制端接管等待中的会话后，旧控制端的恢复凭证立即失效
+                    session.controllerResumeToken = randomToken();
+                }
 
                 if (session.device && session.device.readyState === WebSocket.OPEN) {
-                    if (trustedBindingFor(session)) {
-                        // 永久链接 + 免确认：断线重连后直接恢复
+                    if (canResume) {
                         pairSession(session);
                     } else {
                         ws.send(JSON.stringify({ type: 'waiting_confirmation' }));
@@ -641,12 +747,21 @@ wss.on('connection', (ws, req) => {
                 return;
             }
             if (msg.type === 'reject_connection') {
-                session.confirmed = false;
-                if (session.controller && session.controller.readyState === WebSocket.OPEN) {
-                    session.controller.send(JSON.stringify({ type: 'rejected' }));
-                    try { session.controller.close(); } catch (e) { /* 忽略 */ }
-                }
+                const rejectedController = session.controller;
                 session.controller = null;
+                session.confirmed = false;
+                session.controllerApproved = false;
+                if (rejectedController && rejectedController.readyState === WebSocket.OPEN) {
+                    rejectedController.send(JSON.stringify({ type: 'rejected' }));
+                    try { rejectedController.close(); } catch (e) { /* 忽略 */ }
+                }
+                releaseSessionSlot(session);
+                const qIdx = waitingQueue.indexOf(code);
+                if (qIdx >= 0) {
+                    waitingQueue.splice(qIdx, 1);
+                    session.queued = false;
+                    updateQueuePositions();
+                }
                 console.log(`[${code}] 设备已拒绝连接`);
                 return;
             }
@@ -672,9 +787,15 @@ wss.on('connection', (ws, req) => {
 const heartbeat = setInterval(() => {
     wss.clients.forEach((ws) => {
         if (!ws.isAlive) {
-            ws.terminate();
-            removeWebSocket(ws);
-            return;
+            // 允许漏掉一次 pong（手机/电脑短暂卡顿），连续两次没响应才判定死连接
+            ws.missedPings = (ws.missedPings || 0) + 1;
+            if (ws.missedPings >= 2) {
+                ws.terminate();
+                removeWebSocket(ws);
+                return;
+            }
+        } else {
+            ws.missedPings = 0;
         }
         ws.isAlive = false;
         ws.ping();
